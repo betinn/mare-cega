@@ -36,7 +36,8 @@ jobs:
           node-version: 24
 
       - name: Test and build the server
-        run: bash servidor/deploy/constroi.sh "${GITHUB_SHA::7} (PR #${{ github.event.pull_request.number }})"
+        run: |
+          bash servidor/deploy/constroi.sh "${GITHUB_SHA::7} (PR #${{ github.event.pull_request.number }})"
 
       - name: Build the site
         working-directory: jogo
