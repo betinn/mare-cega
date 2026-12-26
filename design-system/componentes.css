@@ -1,0 +1,572 @@
+/* Maré Cega · design system · base e componentes. Depende de tokens.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte-texto);
+  font-size: var(--tam-texto);
+  font-variation-settings: "wdth" 92;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--plancton-500);
+  color: var(--abissal-950);
+}
+
+:focus-visible {
+  outline: 2px solid var(--lanterna-500);
+  outline-offset: 3px;
+}
+
+/* ── Tipo ───────────────────────────────────────────── */
+
+.mc-colosso,
+.mc-titulo,
+.mc-subtitulo {
+  font-family: var(--fonte-titulo);
+  font-style: italic;
+  font-variation-settings: var(--titulo-eixos);
+  font-optical-sizing: auto;
+  margin: 0;
+  text-wrap: balance;
+}
+.mc-colosso {
+  font-size: var(--tam-colosso);
+  font-weight: 340;
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+}
+.mc-titulo {
+  font-size: var(--tam-titulo);
+  font-weight: 380;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+.mc-subtitulo {
+  font-size: var(--tam-subtitulo);
+  font-weight: 420;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.mc-texto {
+  margin: 0;
+  color: var(--texto-suave);
+  max-width: 46ch;
+  text-wrap: pretty;
+}
+.mc-texto--menor {
+  font-size: var(--tam-texto-menor);
+}
+
+/* Rótulo de carta: coordenada, legenda, número. Sempre caixa alta. */
+.mc-rotulo {
+  font-family: var(--fonte-coord);
+  font-size: var(--tam-coord);
+  font-weight: 500;
+  font-stretch: 88%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--texto-apagado);
+}
+.mc-rotulo--menor {
+  font-size: var(--tam-coord-menor);
+}
+.mc-rotulo--plancton { color: var(--plancton-300); }
+.mc-rotulo--brasa { color: var(--brasa-300); }
+.mc-rotulo--lanterna { color: var(--lanterna-300); }
+.mc-rotulo--medusa { color: var(--medusa-300); }
+
+.mc-numero {
+  font-family: var(--fonte-coord);
+  font-weight: 300;
+  font-stretch: 80%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ── Marca ──────────────────────────────────────────── */
+
+.mc-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--no-3);
+  font-family: var(--fonte-titulo);
+  font-style: italic;
+  font-variation-settings: var(--titulo-eixos);
+  font-weight: 420;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  color: var(--osso-100);
+  text-decoration: none;
+}
+.mc-marca svg {
+  width: 1.7em;
+  height: 1.7em;
+  color: var(--plancton-500);
+  filter: var(--brilho-plancton);
+}
+
+/* ── Botão ──────────────────────────────────────────── */
+
+.mc-botao {
+  --bt-fundo: var(--plancton-500);
+  --bt-texto: var(--abissal-950);
+  --bt-dobra: var(--dobra-p);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--no-3);
+  min-height: 48px;
+  padding: 0 var(--no-6);
+  border: 0;
+  cursor: pointer;
+  font-family: var(--fonte-coord);
+  font-size: 0.78rem;
+  font-weight: 650;
+  font-stretch: 90%;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--bt-texto);
+  background: none;
+  isolation: isolate;
+  transition:
+    filter var(--t-onda) var(--mare-chega),
+    transform var(--t-toque) var(--mare-vaivem);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.mc-botao svg {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+/* A face do botão é recortada com a dobra; o brilho (filter) acompanha o recorte. */
+.mc-botao::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bt-fundo);
+  clip-path: polygon(
+    var(--bt-dobra) 0, 100% 0, 100% calc(100% - var(--bt-dobra)),
+    calc(100% - var(--bt-dobra)) 100%, 0 100%, 0 var(--bt-dobra)
+  );
+  transition: background var(--t-onda);
+}
+.mc-botao::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--bt-fundo);
+  opacity: 0;
+  transform: scale(1.18, 1.5);
+  transition:
+    transform 760ms var(--mare-chega),
+    opacity 760ms var(--mare-chega);
+  pointer-events: none;
+}
+.mc-botao:hover {
+  filter: brightness(1.12) var(--brilho-plancton);
+}
+.mc-botao:active {
+  transform: translateY(1px) scale(0.985);
+}
+.mc-botao:active::after {
+  opacity: 0.9;
+  transform: scale(1);
+  transition: none;
+}
+.mc-botao--grande {
+  min-height: 60px;
+  padding: 0 var(--no-8);
+  font-size: 0.9rem;
+  --bt-dobra: var(--dobra-m);
+}
+.mc-botao--pequeno {
+  min-height: 36px;
+  padding: 0 var(--no-4);
+  font-size: 0.68rem;
+}
+.mc-botao--brasa {
+  --bt-fundo: var(--brasa-500);
+  --bt-texto: var(--abissal-950);
+}
+.mc-botao--brasa:hover { filter: brightness(1.1) var(--brilho-brasa); }
+.mc-botao--lanterna {
+  --bt-fundo: var(--lanterna-500);
+}
+.mc-botao--lanterna:hover { filter: brightness(1.08) var(--brilho-lanterna); }
+
+/* Fantasma: só a linha, para ação secundária. */
+.mc-botao--fantasma {
+  --bt-fundo: rgba(7, 20, 29, 0.55);
+  --bt-texto: var(--osso-100);
+}
+.mc-botao--fantasma::before {
+  --bt-corte: calc(var(--bt-dobra) * 0.7071);
+  background:
+    linear-gradient(135deg, transparent calc(var(--bt-corte) - 0.5px), var(--bt-linha, var(--linha-forte)) var(--bt-corte), var(--bt-linha, var(--linha-forte)) calc(var(--bt-corte) + 1px), transparent calc(var(--bt-corte) + 1.5px)),
+    linear-gradient(315deg, transparent calc(var(--bt-corte) - 0.5px), var(--bt-linha, var(--linha-forte)) var(--bt-corte), var(--bt-linha, var(--linha-forte)) calc(var(--bt-corte) + 1px), transparent calc(var(--bt-corte) + 1.5px)),
+    var(--bt-fundo);
+  box-shadow: inset 0 0 0 1px var(--bt-linha, var(--linha-forte));
+}
+.mc-botao--fantasma::after {
+  border-color: var(--plancton-500);
+}
+.mc-botao--fantasma:hover {
+  --bt-fundo: rgba(55, 240, 203, 0.16);
+  --bt-texto: var(--plancton-200);
+  --bt-linha: rgba(55, 240, 203, 0.7);
+  filter: none;
+}
+.mc-botao[disabled],
+.mc-botao[aria-disabled="true"] {
+  --bt-fundo: rgba(180, 205, 216, 0.12);
+  --bt-texto: var(--texto-apagado);
+  cursor: not-allowed;
+  filter: none;
+}
+
+/* ── Carta: o painel. Dobra em dois cantos e régua na borda. ── */
+
+.mc-carta {
+  --ct-dobra: var(--dobra-m);
+  --ct-linha: var(--linha-forte);
+  --ct-fundo: var(--superficie);
+  position: relative;
+  isolation: isolate;
+  padding: var(--no-6);
+}
+.mc-carta::before,
+.mc-carta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    var(--ct-dobra) 0, 100% 0, 100% calc(100% - var(--ct-dobra)),
+    calc(100% - var(--ct-dobra)) 100%, 0 100%, 0 var(--ct-dobra)
+  );
+}
+/* Fundo: vidro escuro que desfoca o mar atrás. */
+.mc-carta::after {
+  z-index: -2;
+  background: var(--ct-fundo);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+}
+/* Linha: fio de 1px nas bordas retas e nas duas dobras. */
+.mc-carta::before {
+  --ct-corte: calc(var(--ct-dobra) * 0.7071);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent calc(var(--ct-corte) - 0.5px), var(--ct-linha) var(--ct-corte), var(--ct-linha) calc(var(--ct-corte) + 1px), transparent calc(var(--ct-corte) + 1.5px)),
+    linear-gradient(315deg, transparent calc(var(--ct-corte) - 0.5px), var(--ct-linha) var(--ct-corte), var(--ct-linha) calc(var(--ct-corte) + 1px), transparent calc(var(--ct-corte) + 1.5px));
+  box-shadow: inset 0 0 0 1px var(--ct-linha);
+}
+.mc-carta--solida { --ct-fundo: var(--superficie-solida); }
+.mc-carta--plancton {
+  --ct-linha: rgba(55, 240, 203, 0.6);
+  --ct-fundo: color-mix(in srgb, var(--plancton-900) 34%, var(--superficie));
+}
+.mc-carta--brasa {
+  --ct-linha: rgba(255, 92, 46, 0.65);
+  --ct-fundo: color-mix(in srgb, var(--brasa-900) 40%, var(--superficie));
+}
+.mc-carta--medusa {
+  --ct-linha: rgba(166, 130, 255, 0.6);
+  --ct-fundo: color-mix(in srgb, var(--medusa-700) 20%, var(--superficie));
+}
+.mc-carta--lanterna {
+  --ct-linha: rgba(255, 196, 77, 0.6);
+  --ct-fundo: color-mix(in srgb, var(--lanterna-700) 14%, var(--superficie));
+}
+
+/* Régua: marcas de minuto de carta náutica. Vai em qualquer borda. */
+.mc-regua {
+  height: 9px;
+  background:
+    repeating-linear-gradient(90deg, var(--linha-forte) 0 1px, transparent 1px 40px) left bottom / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--linha) 0 1px, transparent 1px 8px) left bottom / 100% 4px no-repeat;
+}
+
+/* Fundo de isóbatas: linhas de profundidade. */
+.mc-isobatas {
+  background-color: var(--abissal-900);
+  background-image:
+    radial-gradient(120% 80% at 80% -10%, rgba(25, 70, 88, 0.55), transparent 60%),
+    radial-gradient(90% 70% at 0% 110%, rgba(10, 74, 69, 0.4), transparent 60%),
+    repeating-radial-gradient(circle at 18% 120%, transparent 0 46px, rgba(180, 205, 216, 0.045) 46px 47px),
+    repeating-radial-gradient(circle at 95% -20%, transparent 0 62px, rgba(180, 205, 216, 0.04) 62px 63px);
+}
+
+/* ── Selo: estado curto. ────────────────────────────── */
+
+.mc-selo {
+  --sl-cor: var(--lua-200);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--no-2);
+  height: 28px;
+  padding: 0 var(--no-3);
+  border: 1px solid color-mix(in srgb, var(--sl-cor) 55%, transparent);
+  border-radius: var(--pilula);
+  background: color-mix(in srgb, var(--sl-cor) 12%, transparent);
+  color: var(--sl-cor);
+  font-family: var(--fonte-coord);
+  font-size: var(--tam-coord-menor);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mc-selo::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+.mc-selo--plancton { --sl-cor: var(--plancton-300); }
+.mc-selo--brasa { --sl-cor: var(--brasa-300); }
+.mc-selo--lanterna { --sl-cor: var(--lanterna-300); }
+.mc-selo--medusa { --sl-cor: var(--medusa-300); }
+.mc-selo--vivo::before {
+  animation: mc-pulso 1.6s var(--mare-vaivem) infinite;
+}
+
+/* ── Campo ──────────────────────────────────────────── */
+
+.mc-campo {
+  display: grid;
+  gap: var(--no-2);
+}
+.mc-campo input {
+  height: 52px;
+  padding: 0 var(--no-4);
+  border: 0;
+  border-bottom: 1px solid var(--linha-forte);
+  background: rgba(180, 205, 216, 0.06);
+  font-family: var(--fonte-coord);
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--osso-100);
+  outline: none;
+  transition: border-color var(--t-onda), background var(--t-onda);
+}
+.mc-campo input::placeholder {
+  color: var(--texto-apagado);
+}
+.mc-campo input:focus {
+  border-bottom-color: var(--plancton-500);
+  background: rgba(55, 240, 203, 0.08);
+  box-shadow: 0 12px 24px -16px rgba(55, 240, 203, 0.6);
+}
+
+/* ── Alternador ─────────────────────────────────────── */
+
+.mc-alterna {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border: 1px solid var(--linha);
+  background: rgba(2, 6, 10, 0.5);
+}
+.mc-alterna button {
+  min-height: 38px;
+  padding: 0 var(--no-2);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--fonte-coord);
+  font-size: var(--tam-coord-menor);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--texto-apagado);
+  transition: color var(--t-onda), background var(--t-onda);
+}
+.mc-alterna button:hover {
+  color: var(--osso-100);
+}
+.mc-alterna button[aria-pressed="true"] {
+  background: var(--plancton-500);
+  color: var(--abissal-950);
+}
+
+/* ── Frota: um navio por linha, um casco por casa. ──── */
+
+.mc-frota {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mc-frota li {
+  display: flex;
+  align-items: center;
+  gap: var(--no-2);
+}
+.mc-frota .casco {
+  display: inline-flex;
+  gap: 2px;
+}
+.mc-frota .casco i {
+  width: 12px;
+  height: 7px;
+  background: var(--fr-cor, var(--plancton-500));
+  opacity: 0.9;
+  transition: background var(--t-onda), opacity var(--t-onda), transform var(--t-onda) var(--mare-salto);
+}
+.mc-frota .casco i:first-child {
+  clip-path: polygon(45% 0, 100% 0, 100% 100%, 45% 100%, 0 50%);
+}
+.mc-frota .casco i.ferido {
+  background: var(--brasa-500);
+  box-shadow: 0 0 8px var(--brasa-500);
+  transform: translateY(1px);
+}
+.mc-frota li.fundo .casco i {
+  background: var(--lua-500);
+  opacity: 0.35;
+  box-shadow: none;
+}
+.mc-frota li.fundo .nome {
+  text-decoration: line-through;
+  color: var(--texto-apagado);
+}
+.mc-frota .nome {
+  font-family: var(--fonte-coord);
+  font-size: var(--tam-coord-menor);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+.mc-frota--mare { --fr-cor: var(--medusa-500); }
+
+/* ── Diário de bordo ────────────────────────────────── */
+
+.mc-diario {
+  display: grid;
+  gap: var(--no-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tam-texto-menor);
+  color: var(--texto-suave);
+}
+.mc-diario li {
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  gap: var(--no-2);
+  align-items: baseline;
+  animation: mc-entra var(--t-mare) var(--mare-chega) both;
+}
+.mc-diario li:not(:first-child) {
+  opacity: 0.55;
+}
+.mc-diario .coord {
+  font-family: var(--fonte-coord);
+  font-size: var(--tam-coord);
+  font-weight: 600;
+  color: var(--plancton-300);
+}
+.mc-diario li.acerto .coord { color: var(--brasa-300); }
+.mc-diario li.mare .coord { color: var(--medusa-300); }
+
+/* ── Aviso: uma frase no meio da tela. ──────────────── */
+
+.mc-aviso {
+  display: grid;
+  justify-items: center;
+  gap: var(--no-1);
+  text-align: center;
+  pointer-events: none;
+}
+.mc-aviso .mc-titulo {
+  text-shadow: 0 0 34px color-mix(in srgb, var(--av-cor, var(--plancton-500)) 70%, transparent);
+  color: var(--av-cor, var(--plancton-200));
+}
+.mc-aviso--brasa { --av-cor: var(--brasa-300); }
+.mc-aviso--lanterna { --av-cor: var(--lanterna-300); }
+.mc-aviso--medusa { --av-cor: var(--medusa-300); }
+
+/* ── Tecla ──────────────────────────────────────────── */
+
+.mc-tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--linha-forte);
+  border-bottom-width: 2px;
+  font-family: var(--fonte-coord);
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--osso-300);
+}
+
+/* ── Movimento ──────────────────────────────────────── */
+
+@keyframes mc-pulso {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.7); opacity: 0.45; }
+}
+@keyframes mc-entra {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+}
+@keyframes mc-sonar {
+  from { transform: scale(0.2); opacity: 0.9; }
+  to { transform: scale(1); opacity: 0; }
+}
+@keyframes mc-boia {
+  0%, 100% { transform: translateY(-3px) rotate(-0.6deg); }
+  50% { transform: translateY(3px) rotate(0.6deg); }
+}
+
+/* Entrada em cascata: cada filho chega 70ms depois do anterior. */
+.mc-cascata > * {
+  animation: mc-entra var(--t-mare) var(--mare-chega) both;
+}
+.mc-cascata > *:nth-child(2) { animation-delay: 70ms; }
+.mc-cascata > *:nth-child(3) { animation-delay: 140ms; }
+.mc-cascata > *:nth-child(4) { animation-delay: 210ms; }
+.mc-cascata > *:nth-child(5) { animation-delay: 280ms; }
+.mc-cascata > *:nth-child(6) { animation-delay: 350ms; }
+.mc-cascata > *:nth-child(7) { animation-delay: 420ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

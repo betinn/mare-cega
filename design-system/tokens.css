@@ -1,0 +1,163 @@
+/*
+  Maré Cega · design system · tokens
+  Conceito: carta náutica noturna iluminada por plâncton.
+  O escuro é o fundo de tudo; a luz só aparece onde importa.
+    plâncton = seu, ação, água
+    brasa    = acerto, dano, perigo
+    lanterna = turno, atenção
+    medusa   = a Maré (adversário)
+    osso     = texto, papel da carta
+*/
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("fontes/fraunces-latin-full-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("fontes/fraunces-latin-full-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fontes/bricolage-grotesque-latin-standard-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Martian Mono";
+  src: url("fontes/martian-mono-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-stretch: 75% 112.5%;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ── Cor: paleta crua ─────────────────────────────── */
+  --abissal-950: #02060a;
+  --abissal-900: #040b11;
+  --abissal-800: #07141d;
+  --abissal-700: #0b202d;
+  --abissal-600: #10303f;
+  --abissal-500: #194658;
+
+  --lua-500: #5f8496;
+  --lua-400: #82a5b5;
+  --lua-200: #b4cdd8;
+
+  --osso-100: #f4ecd9;
+  --osso-300: #d3c9b0;
+  --osso-500: #a39a83;
+
+  --plancton-200: #c4fff5;
+  --plancton-300: #8dfbe6;
+  --plancton-500: #37f0cb;
+  --plancton-700: #10a48d;
+  --plancton-900: #0a4a45;
+
+  --brasa-300: #ffb692;
+  --brasa-500: #ff5c2e;
+  --brasa-700: #b93410;
+  --brasa-900: #4a1408;
+
+  --lanterna-300: #ffe2a1;
+  --lanterna-500: #ffc44d;
+  --lanterna-700: #c98a14;
+
+  --medusa-300: #d4c2ff;
+  --medusa-500: #a682ff;
+  --medusa-700: #6b45d6;
+
+  /* ── Cor: papéis ──────────────────────────────────── */
+  --fundo: var(--abissal-900);
+  --superficie: rgba(7, 20, 29, 0.78);
+  --superficie-solida: var(--abissal-800);
+  --superficie-alta: rgba(16, 48, 63, 0.72);
+  --linha: rgba(180, 205, 216, 0.16);
+  --linha-forte: rgba(180, 205, 216, 0.34);
+  --texto: var(--osso-100);
+  --texto-suave: var(--lua-200);
+  --texto-apagado: var(--lua-500);
+  --acao: var(--plancton-500);
+  --acao-texto: var(--abissal-950);
+  --agua: var(--plancton-500);
+  --acerto: var(--brasa-500);
+  --turno: var(--lanterna-500);
+  --mare: var(--medusa-500);
+
+  /* ── Tipo ─────────────────────────────────────────── */
+  --fonte-titulo: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --fonte-texto: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --fonte-coord: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --titulo-eixos: "SOFT" 100, "WONK" 1;
+  --tam-colosso: clamp(3.4rem, 2rem + 9vw, 9.5rem);
+  --tam-titulo: clamp(2.1rem, 1.5rem + 3vw, 3.75rem);
+  --tam-subtitulo: clamp(1.35rem, 1.15rem + 1vw, 1.85rem);
+  --tam-texto: 1rem;
+  --tam-texto-menor: 0.875rem;
+  --tam-coord: 0.72rem;
+  --tam-coord-menor: 0.625rem;
+
+  /* ── Espaço: medido em nós (1 nó = 4px) ───────────── */
+  --no-1: 4px;
+  --no-2: 8px;
+  --no-3: 12px;
+  --no-4: 16px;
+  --no-5: 20px;
+  --no-6: 24px;
+  --no-8: 32px;
+  --no-10: 40px;
+  --no-12: 48px;
+  --no-16: 64px;
+  --no-24: 96px;
+
+  /* ── Forma: dobra de carta (canto chanfrado), nunca canto redondo ── */
+  --dobra-p: 7px;
+  --dobra-m: 12px;
+  --dobra-g: 20px;
+  --pilula: 999px;
+
+  /* ── Luz ──────────────────────────────────────────── */
+  --brilho-plancton: drop-shadow(0 0 10px rgba(55, 240, 203, 0.55)) drop-shadow(0 0 28px rgba(55, 240, 203, 0.28));
+  --brilho-brasa: drop-shadow(0 0 10px rgba(255, 92, 46, 0.6)) drop-shadow(0 0 28px rgba(255, 92, 46, 0.3));
+  --brilho-lanterna: drop-shadow(0 0 10px rgba(255, 196, 77, 0.55)) drop-shadow(0 0 26px rgba(255, 196, 77, 0.25));
+  --brilho-medusa: drop-shadow(0 0 10px rgba(166, 130, 255, 0.55)) drop-shadow(0 0 26px rgba(166, 130, 255, 0.28));
+  --sombra-funda: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+
+  /* ── Movimento: tudo vai e volta como maré ────────── */
+  --mare-chega: cubic-bezier(0.16, 1, 0.3, 1);      /* chega rápido, pousa devagar */
+  --mare-vaivem: cubic-bezier(0.65, 0, 0.35, 1);    /* sobe e desce por igual */
+  --mare-salto: cubic-bezier(0.34, 1.56, 0.64, 1);  /* passa do ponto e volta */
+  --mare-recua: cubic-bezier(0.7, 0, 0.84, 0);      /* sai acelerando */
+  --t-toque: 120ms;
+  --t-onda: 320ms;
+  --t-mare: 720ms;
+  --t-lua: 1600ms;
+
+  /* ── Camadas ──────────────────────────────────────── */
+  --z-cena: 0;
+  --z-tela: 10;
+  --z-barra: 20;
+  --z-aviso: 30;
+  --z-folha: 40;
+
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-toque: 1ms;
+    --t-onda: 1ms;
+    --t-mare: 1ms;
+    --t-lua: 1ms;
+  }
+}

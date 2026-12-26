@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Maré Cega · design system</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="componentes.css">
+  <style>
+    body { min-height: 100vh; background-attachment: fixed; overflow-x: clip; }
+    .folha { width: min(1120px, 100% - 2 * var(--no-5)); margin: 0 auto; padding: var(--no-8) 0 var(--no-24); }
+    .barra { display: flex; align-items: center; justify-content: space-between; gap: var(--no-4); margin-bottom: var(--no-16); }
+    .capa { display: grid; gap: var(--no-5); margin-bottom: var(--no-24); }
+    .capa .mc-colosso { font-size: clamp(3.2rem, 2rem + 7vw, 7.5rem); }
+    .capa .mc-colosso em { color: var(--plancton-300); text-shadow: 0 0 60px rgba(55, 240, 203, 0.45); }
+    .capa .mc-texto { max-width: 56ch; font-size: 1.15rem; color: var(--osso-300); }
+    section { display: grid; gap: var(--no-6); margin-bottom: var(--no-24); }
+    section > header { display: grid; gap: var(--no-2); }
+    section > header .mc-texto { max-width: 62ch; color: var(--texto-suave); }
+    .grade { display: grid; gap: var(--no-4); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grade--larga { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--no-3); }
+    .pilha { display: grid; gap: var(--no-4); align-content: start; }
+
+    /* Cor */
+    .familia { display: grid; gap: var(--no-2); min-width: 0; }
+    .familia:first-child { grid-column: 1 / -1; }
+    .tiras { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 84px; clip-path: polygon(0 0, calc(100% - var(--dobra-m)) 0, 100% var(--dobra-m), 100% 100%, var(--dobra-m) 100%, 0 calc(100% - var(--dobra-m))); }
+    .tiras i { min-width: 0; overflow: hidden; display: grid; align-content: end; padding: var(--no-2); font: 600 0.56rem var(--fonte-coord); font-style: normal; letter-spacing: 0.04em; }
+    .papeis { display: grid; gap: var(--no-3); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 0; padding: 0; list-style: none; }
+    .papeis li { display: grid; grid-template-columns: 14px 1fr; gap: var(--no-1) var(--no-3); align-items: center; }
+    .papeis b { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); }
+    .papeis span:last-child { grid-column: 2; color: var(--texto-suave); font-size: var(--tam-texto-menor); }
+
+    /* Tipo */
+    .amostra { display: grid; gap: var(--no-3); padding: var(--no-6); }
+    .amostra .grande { font-size: clamp(2.4rem, 5vw, 4.2rem); line-height: 1; }
+    .f-titulo { font-family: var(--fonte-titulo); font-style: italic; font-variation-settings: var(--titulo-eixos); }
+    .f-texto { font-family: var(--fonte-texto); }
+    .f-coord { font-family: var(--fonte-coord); letter-spacing: 0.08em; }
+
+    /* Espaço e forma */
+    .nos { display: flex; align-items: end; gap: var(--no-3); flex-wrap: wrap; }
+    .nos div { display: grid; gap: var(--no-2); justify-items: center; }
+    .nos i { display: block; width: var(--n); height: var(--n); background: var(--plancton-700); }
+    .dobras { display: flex; gap: var(--no-5); flex-wrap: wrap; }
+    .dobras div { width: 120px; height: 84px; display: grid; place-items: center; background: var(--abissal-600);
+      clip-path: polygon(0 0, calc(100% - var(--d)) 0, 100% var(--d), 100% 100%, var(--d) 100%, 0 calc(100% - var(--d))); }
+
+    /* Luz */
+    .luzes { display: flex; gap: var(--no-8); flex-wrap: wrap; padding: var(--no-6) var(--no-4); }
+    .luzes div { display: grid; gap: var(--no-4); justify-items: center; }
+    .luzes b { width: 44px; height: 44px; border-radius: 50%; background: var(--c); filter: var(--b); }
+
+    /* Movimento */
+    .pista { position: relative; height: 34px; border-bottom: 1px solid var(--linha); }
+    .pista b { position: absolute; left: 0; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--plancton-500);
+      box-shadow: 0 0 14px var(--plancton-500); animation: vai var(--dur, 1600ms) var(--curva) infinite alternate; }
+    @keyframes vai { to { left: calc(100% - 16px); } }
+    .sonar { position: relative; width: 84px; height: 84px; display: grid; place-items: center; }
+    .sonar::before, .sonar::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--plancton-500); border-radius: 50%; animation: mc-sonar 2s var(--mare-chega) infinite; }
+    .sonar::after { animation-delay: 0.7s; }
+    .sonar b { width: 10px; height: 10px; border-radius: 50%; background: var(--plancton-300); animation: mc-pulso 2s var(--mare-vaivem) infinite; }
+    .boia { font-size: 2.2rem; animation: mc-boia 4s var(--mare-vaivem) infinite; display: inline-block; color: var(--osso-100); }
+
+    /* Componentes */
+    .mostra { display: grid; gap: var(--no-4); padding: var(--no-6); align-content: start; }
+    .campo-linha { display: flex; gap: var(--no-2); }
+    .campo-linha input { flex: 1; min-width: 0; }
+    .regras { display: grid; gap: var(--no-4); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .regras ul { margin: 0; padding-left: var(--no-5); display: grid; gap: var(--no-2); color: var(--texto-suave); }
+    code { font-family: var(--fonte-coord); font-size: 0.78em; color: var(--plancton-300); }
+  </style>
+</head>
+<body class="mc-isobatas">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-marca" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 15q4.25-6 8.5 0t8.5 0 8.5 0 8.5 0" stroke-width="2" opacity=".55"/>
+    <path d="M5 23q19 17 38 0" stroke-width="3"/>
+    <path d="M13.5 29.5 11 35M24 32.5V39M34.5 29.5 37 35" stroke-width="3"/>
+  </symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+</svg>
+
+<div class="folha">
+
+  <div class="barra">
+    <a class="mc-marca" href="../prototipo/"><svg><use href="#i-marca"/></svg><span>Maré Cega</span></a>
+    <a class="mc-botao mc-botao--fantasma mc-botao--pequeno" href="../prototipo/">Abrir o protótipo <svg><use href="#i-seta"/></svg></a>
+  </div>
+
+  <div class="capa mc-cascata">
+    <p class="mc-rotulo mc-rotulo--plancton">Design system · versão de protótipo</p>
+    <h1 class="mc-colosso">Carta náutica <em>iluminada por plâncton</em></h1>
+    <p class="mc-texto">O jogo acontece à noite. O escuro é o fundo de tudo e a luz só aparece onde importa: cada cor acesa quer dizer uma coisa, sempre a mesma.</p>
+    <div class="mc-regua"></div>
+  </div>
+
+  <!-- ── Cor ─────────────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">01 · Cor</p>
+      <h2 class="mc-titulo">Cinco luzes num mar escuro</h2>
+      <p class="mc-texto">A cor nunca é enfeite. Se acendeu em verde-água, é seu ou é água. Se acendeu em brasa, alguém foi atingido.</p>
+    </header>
+    <div class="grade grade--larga" id="familias"></div>
+    <article class="mc-carta mostra">
+      <p class="mc-rotulo mc-rotulo--menor">Papéis</p>
+      <ul class="papeis">
+        <li style="--c: var(--plancton-500)"><b></b><strong>Plâncton</strong><span>Seu lado, ação principal, tiro na água.</span></li>
+        <li style="--c: var(--brasa-500)"><b></b><strong>Brasa</strong><span>Acerto, dano, navio ao fundo.</span></li>
+        <li style="--c: var(--lanterna-500)"><b></b><strong>Lanterna</strong><span>De quem é a vez, atenção.</span></li>
+        <li style="--c: var(--medusa-500)"><b></b><strong>Medusa</strong><span>A Maré: o adversário.</span></li>
+        <li style="--c: var(--osso-100)"><b></b><strong>Osso</strong><span>Texto: o papel da carta.</span></li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- ── Tipo ────────────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">02 · Tipo</p>
+      <h2 class="mc-titulo">Três vozes</h2>
+      <p class="mc-texto">Uma serifa mole que parece escrita com água, uma grotesca para ler e uma mono para tudo que é coordenada.</p>
+    </header>
+    <div class="grade grade--larga">
+      <article class="mc-carta amostra">
+        <p class="mc-rotulo mc-rotulo--plancton">Título · Fraunces itálica</p>
+        <p class="grande f-titulo">Maré baixa</p>
+        <p class="mc-texto mc-texto--menor">Só em títulos e avisos. Eixos <code>SOFT 100</code> e <code>WONK 1</code>.</p>
+      </article>
+      <article class="mc-carta amostra">
+        <p class="mc-rotulo mc-rotulo--plancton">Texto · Bricolage Grotesque</p>
+        <p class="grande f-texto" style="font-weight:600">Navios não se encostam</p>
+        <p class="mc-texto mc-texto--menor">Frases curtas, de uma ideia só.</p>
+      </article>
+      <article class="mc-carta amostra">
+        <p class="mc-rotulo mc-rotulo--plancton">Coordenada · Martian Mono</p>
+        <p class="grande f-coord">E7 · 75%</p>
+        <p class="mc-texto mc-texto--menor">Casas, números, rótulos e botões, sempre em caixa alta.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ── Espaço e forma ──────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">03 · Espaço e forma</p>
+      <h2 class="mc-titulo">Nós e dobras</h2>
+      <p class="mc-texto">O espaço é medido em nós (1 nó = 4px). Nenhum canto é redondo: toda superfície é uma carta com duas pontas dobradas.</p>
+    </header>
+    <article class="mc-carta mostra">
+      <p class="mc-rotulo mc-rotulo--menor">Nós</p>
+      <div class="nos" id="nos"></div>
+    </article>
+    <article class="mc-carta mostra">
+      <p class="mc-rotulo mc-rotulo--menor">Dobras</p>
+      <div class="dobras">
+        <div style="--d: var(--dobra-p)"><span class="mc-rotulo mc-rotulo--menor">P · 7</span></div>
+        <div style="--d: var(--dobra-m)"><span class="mc-rotulo mc-rotulo--menor">M · 12</span></div>
+        <div style="--d: var(--dobra-g)"><span class="mc-rotulo mc-rotulo--menor">G · 20</span></div>
+      </div>
+      <div class="mc-regua"></div>
+      <p class="mc-texto mc-texto--menor">A régua de minutos fecha blocos, como a borda de uma carta náutica.</p>
+    </article>
+  </section>
+
+  <!-- ── Luz ─────────────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">04 · Luz</p>
+      <h2 class="mc-titulo">Brilho no lugar de sombra</h2>
+      <p class="mc-texto">Nada projeta sombra clara. O que está ativo emite luz na própria cor; o resto fica apagado.</p>
+    </header>
+    <article class="mc-carta luzes">
+      <div><b style="--c: var(--plancton-500); --b: var(--brilho-plancton)"></b><span class="mc-rotulo mc-rotulo--menor">Plâncton</span></div>
+      <div><b style="--c: var(--brasa-500); --b: var(--brilho-brasa)"></b><span class="mc-rotulo mc-rotulo--menor">Brasa</span></div>
+      <div><b style="--c: var(--lanterna-500); --b: var(--brilho-lanterna)"></b><span class="mc-rotulo mc-rotulo--menor">Lanterna</span></div>
+      <div><b style="--c: var(--medusa-500); --b: var(--brilho-medusa)"></b><span class="mc-rotulo mc-rotulo--menor">Medusa</span></div>
+    </article>
+  </section>
+
+  <!-- ── Movimento ───────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">05 · Movimento</p>
+      <h2 class="mc-titulo">Tudo vai e volta como maré</h2>
+      <p class="mc-texto">Quatro curvas e quatro tempos. Entrar é chegar rápido e pousar devagar; sair é recuar acelerando.</p>
+    </header>
+    <div class="grade grade--larga">
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Chega · entradas</p>
+        <div class="pista" style="--curva: var(--mare-chega)"><b></b></div>
+        <p class="mc-rotulo mc-rotulo--menor">Vaivém · câmera e trocas</p>
+        <div class="pista" style="--curva: var(--mare-vaivem)"><b></b></div>
+        <p class="mc-rotulo mc-rotulo--menor">Salto · pouso de navio</p>
+        <div class="pista" style="--curva: var(--mare-salto)"><b></b></div>
+        <p class="mc-rotulo mc-rotulo--menor">Recua · saídas</p>
+        <div class="pista" style="--curva: var(--mare-recua)"><b></b></div>
+      </article>
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Tempos</p>
+        <p class="mc-texto mc-texto--menor"><code>toque 120ms</code> · resposta ao dedo<br><code>onda 320ms</code> · estados de botão e painel<br><code>maré 720ms</code> · troca de tela<br><code>lua 1600ms</code> · cena e câmera</p>
+        <div class="linha" style="gap: var(--no-10)">
+          <div class="sonar"><b></b></div>
+          <span class="boia f-titulo">boia</span>
+        </div>
+        <p class="mc-texto mc-texto--menor">Sonar marca espera. Boia é o balanço de quem está parado no mar. Com “reduzir movimento” ligado no sistema, tudo isso para.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ── Componentes ─────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">06 · Componentes</p>
+      <h2 class="mc-titulo">Peças do convés</h2>
+    </header>
+    <div class="grade grade--larga">
+
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Botão</p>
+        <div class="linha">
+          <button class="mc-botao mc-botao--grande">Zarpar <svg><use href="#i-seta"/></svg></button>
+          <button class="mc-botao">Atirar</button>
+        </div>
+        <div class="linha">
+          <button class="mc-botao mc-botao--fantasma">Voltar</button>
+          <button class="mc-botao mc-botao--brasa">Desistir</button>
+          <button class="mc-botao mc-botao--lanterna">Revanche</button>
+        </div>
+        <div class="linha">
+          <button class="mc-botao mc-botao--fantasma mc-botao--pequeno">Girar <kbd class="mc-tecla">R</kbd></button>
+          <button class="mc-botao" disabled>Pronto</button>
+        </div>
+      </article>
+
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Selo · alterna · campo</p>
+        <div class="linha">
+          <span class="mc-selo mc-selo--lanterna mc-selo--vivo">Sua vez</span>
+          <span class="mc-selo mc-selo--medusa">Vez da Maré</span>
+          <span class="mc-selo mc-selo--plancton">Você</span>
+          <span class="mc-selo mc-selo--brasa">Ao fundo</span>
+        </div>
+        <div class="mc-alterna" role="group" aria-label="Força da Maré" id="alterna">
+          <button aria-pressed="false">Calmaria</button>
+          <button aria-pressed="true">Ressaca</button>
+          <button aria-pressed="false">Tormenta</button>
+        </div>
+        <label class="mc-campo">
+          <span class="mc-rotulo mc-rotulo--menor">Código da sala</span>
+          <span class="campo-linha"><input maxlength="6" placeholder="······" autocomplete="off" spellcheck="false"></span>
+        </label>
+      </article>
+
+      <article class="mc-carta mc-carta--plancton mostra">
+        <p class="mc-rotulo mc-rotulo--plancton">Carta · plâncton</p>
+        <h3 class="mc-subtitulo">Sua frota</h3>
+        <ul class="mc-frota">
+          <li><span class="casco"><i></i><i></i><i class="ferido"></i><i></i><i></i></span><span class="nome">Galeão</span></li>
+          <li><span class="casco"><i></i><i></i><i></i><i></i></span><span class="nome">Fragata</span></li>
+          <li class="fundo"><span class="casco"><i></i><i></i><i></i></span><span class="nome">Corveta</span></li>
+        </ul>
+      </article>
+
+      <article class="mc-carta mc-carta--medusa mostra">
+        <p class="mc-rotulo mc-rotulo--medusa">Carta · medusa</p>
+        <h3 class="mc-subtitulo">Frota da Maré</h3>
+        <ul class="mc-frota mc-frota--mare">
+          <li><span class="casco"><i></i><i></i><i></i><i></i><i></i></span><span class="nome">Galeão</span></li>
+          <li class="fundo"><span class="casco"><i></i><i></i><i></i></span><span class="nome">Escuna</span></li>
+          <li><span class="casco"><i></i><i></i></span><span class="nome">Bote</span></li>
+        </ul>
+      </article>
+
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Diário de bordo</p>
+        <ul class="mc-diario">
+          <li class="acerto"><span class="coord">G7</span><span>Escuna adversária ao fundo.</span></li>
+          <li class="mare"><span class="coord">G4</span><span>A Maré atirou na água.</span></li>
+          <li><span class="coord">E6</span><span>Você atirou na água.</span></li>
+        </ul>
+      </article>
+
+      <article class="mc-carta mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Aviso</p>
+        <div class="mc-aviso mc-aviso--brasa">
+          <p class="mc-rotulo mc-rotulo--brasa">E7</p>
+          <p class="mc-titulo">Acertou</p>
+        </div>
+        <div class="mc-aviso">
+          <p class="mc-rotulo mc-rotulo--plancton">Você afundou</p>
+          <p class="mc-titulo">Escuna ao fundo</p>
+        </div>
+      </article>
+
+      <article class="mc-carta mc-carta--brasa mostra">
+        <p class="mc-rotulo mc-rotulo--brasa">Carta · brasa</p>
+        <p class="mc-texto mc-texto--menor">Para perigo e perda.</p>
+      </article>
+
+      <article class="mc-carta mc-carta--lanterna mostra">
+        <p class="mc-rotulo mc-rotulo--lanterna">Carta · lanterna</p>
+        <p class="mc-texto mc-texto--menor">Para avisos e o que ainda é ideia.</p>
+      </article>
+
+      <article class="mc-carta mc-carta--solida mostra">
+        <p class="mc-rotulo mc-rotulo--menor">Carta · sólida</p>
+        <p class="mc-texto mc-texto--menor">Sem vidro, para folhas de leitura.</p>
+        <p class="mc-numero">42</p>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- ── Regras ──────────────────────────────────────── -->
+  <section>
+    <header>
+      <p class="mc-rotulo">07 · Regras de uso</p>
+      <h2 class="mc-titulo">O que manter</h2>
+    </header>
+    <div class="regras">
+      <article class="mc-carta mc-carta--plancton mostra">
+        <p class="mc-rotulo mc-rotulo--plancton">Sempre</p>
+        <ul>
+          <li>Fundo escuro; luz só no que está ativo.</li>
+          <li>Uma cor, um sentido, em toda tela e na cena 3D.</li>
+          <li>Canto dobrado em toda superfície.</li>
+          <li>Coordenada e número em Martian Mono.</li>
+          <li>Pouco texto: uma frase por ideia.</li>
+        </ul>
+      </article>
+      <article class="mc-carta mc-carta--brasa mostra">
+        <p class="mc-rotulo mc-rotulo--brasa">Nunca</p>
+        <ul>
+          <li>Canto redondo (só o selo é pílula).</li>
+          <li>Brasa para enfeitar: brasa é dano.</li>
+          <li>Fraunces em texto corrido.</li>
+          <li>Sombra clara ou fundo branco.</li>
+          <li>Movimento linear: nada no mar anda reto.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <div class="mc-regua"></div>
+  <p class="mc-rotulo mc-rotulo--menor" style="margin-top: var(--no-4)">Tokens em <code>tokens.css</code> · componentes em <code>componentes.css</code> · fontes sob licença OFL 1.1</p>
+
+</div>
+
+<script>
+  const FAMILIAS = {
+    Abissal: ['950', '900', '800', '700', '600', '500'],
+    Lua: ['500', '400', '200'],
+    Osso: ['500', '300', '100'],
+    'Plâncton': ['900', '700', '500', '300', '200'],
+    Brasa: ['900', '700', '500', '300'],
+    Lanterna: ['700', '500', '300'],
+    Medusa: ['700', '500', '300'],
+  };
+  const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const estilo = getComputedStyle(document.documentElement);
+  const claro = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 140;
+  };
+  document.querySelector('#familias').innerHTML = Object.entries(FAMILIAS).map(([nome, tons]) => {
+    const tiras = tons.map((tom) => {
+      const hex = estilo.getPropertyValue(`--${semAcento(nome)}-${tom}`).trim();
+      return `<i style="background:${hex};color:${claro(hex) ? '#02060a' : '#f4ecd9'}">${tom}<br>${hex}</i>`;
+    }).join('');
+    return `<div class="familia"><p class="mc-rotulo mc-rotulo--menor">${nome}</p><div class="tiras">${tiras}</div></div>`;
+  }).join('');
+
+  document.querySelector('#nos').innerHTML = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16].map((n) =>
+    `<div><i style="--n: var(--no-${n})"></i><span class="mc-rotulo mc-rotulo--menor">${n}</span></div>`).join('');
+
+  document.querySelector('#alterna').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    for (const o of b.parentElement.children) o.setAttribute('aria-pressed', String(o === b));
+  });
+</script>
+</body>
+</html>
