@@ -15,6 +15,9 @@ const QUALIDADES = [1.75, 1.25, 1, 0.8];
 const QUADRO_LENTO = 1 / 36;
 const AMOSTRA = 90;
 
+/** Maior passo de animação, em segundos. */
+const PASSO = 0.05;
+
 export class Palco {
   readonly canvas: HTMLCanvasElement;
   readonly cena = new THREE.Scene();
@@ -113,10 +116,14 @@ export class Palco {
   }
 
   private passo(dt: number): void {
-    this.tempo += dt;
+    // Quadro lento vira vários passos curtos: tudo segue no tempo certo, só com menos imagens.
+    const n = Math.max(1, Math.ceil(dt / PASSO));
+    for (let k = 0; k < n; k++) {
+      this.tempo += dt / n;
+      for (const f of this.quadros) f(dt / n, this.tempo);
+      this.cam.atualiza(dt / n, this.tempo);
+    }
     this.agua.atualiza(this.tempo);
-    for (const f of this.quadros) f(dt, this.tempo);
-    this.cam.atualiza(dt, this.tempo);
     this.ceu.position.copy(this.camera.position);
     this.estrelas.position.copy(this.camera.position);
     this.estrelas.rotation.y = this.tempo * 0.004;
@@ -146,7 +153,7 @@ export class Palco {
     const dt = Math.max(0, (agora - this.antes) / 1000);
     this.antes = agora;
     this.mede(dt);
-    this.passo(Math.min(dt, 0.05));
+    this.passo(Math.min(dt, 1));
     this.pedido = requestAnimationFrame(this.quadro);
   };
 
