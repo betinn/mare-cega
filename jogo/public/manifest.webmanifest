@@ -1,0 +1,11 @@
+{
+  "name": "Maré Cega",
+  "short_name": "Maré Cega",
+  "description": "Batalha naval às cegas, à noite, num mar que brilha.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040b11",
+  "theme_color": "#040b11",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

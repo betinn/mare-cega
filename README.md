@@ -1,58 +1,67 @@
 # Maré Cega
 
-Batalha naval às cegas, à noite, num mar que brilha. Só web.
-Um ou mais jogadores; quem joga sozinho enfrenta a Maré, a IA do jogo.
+Batalha naval às cegas, à noite, num mar que brilha. No navegador, no celular ou no computador:
+<https://marecega.rascunhos.app>
 
-**Estado atual: só protótipo visual.** Serve para validar cores, animações e os modelos 3D.
-Ainda não existe jogo de verdade nem back-end.
+Dois modos: contra **a Maré**, a adversária do jogo, em três níveis, ou **duelo** entre duas pessoas, por link.
 
-## Abrir o protótipo
+## Regras
 
-Precisa só do Node.js (qualquer versão recente). Não há dependências para instalar nem build.
+- Cada lado esconde 5 navios num mar de 10 × 10: galeão (5), fragata (4), corveta (3), escuna (3) e bote (2). Navios não se encostam.
+- Antes da batalha, cada lado escolhe 3 cartas de poder, no máximo uma por tipo. Cada carta vale uma vez, e só uma por turno.
+- Ataque e Farol gastam o turno. As outras não.
+- Vence quem afundar os 5 primeiro.
 
-```
-node servir.mjs
-```
+| Tipo | Cartas |
+| --- | --- |
+| Ataque | Salva tripla, Bombardeio em linha, Arpão, Carga de profundidade |
+| Defesa | Casco reforçado, Névoa, Isca |
+| Informação | Sonar, Farol, Gaivota |
+| Maré | Tentáculo, Ressaca |
 
-Depois abra <http://localhost:4173/>. Para usar outra porta: `node servir.mjs 5000`.
+## Sem trapaça
 
-Abrir o `index.html` direto do disco não funciona: o navegador bloqueia os módulos e os modelos 3D fora de um servidor.
+O servidor decide tudo: valida a frota, o turno, cada tiro e cada carta, e manda a cada lado só o que ele pode saber.
+A frota adversária nunca chega ao navegador. A Maré joga com as mesmas mensagens que um jogador receberia.
+O contrato está em [`docs/protocolo.md`](docs/protocolo.md), e os testes de `servidor/tests/` conferem, carta por carta, o que cada lado recebe e o que não recebe.
 
 ## O que tem aqui
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `design-system/` | Tokens (`tokens.css`), componentes (`componentes.css`), fontes e a vitrine (`index.html`). |
-| `prototipo/` | Protótipo navegável: abertura, escolha de modo, sala, posicionamento, batalha, fim e o Estaleiro 3D. |
-| `prototipo/modelos/` | Modelos 3D de terceiros e as licenças (`LICENCAS.md`). |
-| `prototipo/vendor/three/` | three.js r170, copiado para o repositório (sem CDN). |
-| `servir.mjs` | Servidor de arquivos estáticos para abrir o protótipo na máquina. |
+| `servidor/` | Servidor em Rust (axum e tokio), WebSocket, partidas só na memória. |
+| `jogo/` | O jogo no navegador: TypeScript, Three.js e Vite. |
+| `docs/protocolo.md` | O contrato entre os dois. |
+| `design-system/` | Cores, fontes, componentes e a vitrine (`index.html`). |
+| `prototipo/` | O protótipo visual que deu origem ao jogo. Abre com `node servir.mjs`. |
 
-## Como navegar
+## Rodar na máquina
 
-- **Zarpar** leva à escolha de modo; **Contra a Maré** leva ao posicionamento e à batalha.
-- **Estaleiro 3D**, no topo, mostra cada modelo sozinho, com as animações.
-- **Design system**, no topo, abre a vitrine de cores, tipo, forma, movimento e componentes.
-- **Protótipo**, no topo, abre atalhos para pular direto para qualquer tela, disparar cada efeito, desligar o brilho e soltar a câmera.
+Precisa de Rust estável e Node.js 24.
 
-## Cartas de poder
+```bash
+cd servidor
+cargo run
+```
 
-Depois de posicionar a frota, cada lado escolhe três cartas. Cada carta vale uma vez
-por batalha e só uma pode ser jogada por turno. As de ataque e o Farol gastam o turno;
-as outras não. O Casco reforçado é uma reação: o botão Defender (ou a barra de espaço)
-aparece enquanto a bala adversária voa.
+Em outro terminal:
 
-No painel de atalhos (tecla P) há dois botões para testar: "Todas as cartas na mão" e
-"Maré joga uma carta". As regras e os dados das cartas estão em `prototipo/js/poderes.js`.
+```bash
+cd jogo
+npm install
+npm run dev
+```
 
-## O que é de mentira no protótipo
+Abra <http://localhost:5173>. Para um duelo, abra o link da sala em outra aba.
 
-- A partida inteira roda no navegador, inclusive a frota e as jogadas da Maré. Isso é só para mostrar as animações.
-  No jogo de verdade a frota adversária nunca chega ao navegador: o servidor guarda as duas frotas, valida cada tiro e só devolve o resultado.
-- A sala de duelo é encenada: o código não conecta ninguém.
-- Não há som.
+Testes do servidor: `cargo test`, em `servidor/`. Build do jogo: `npm run build`, em `jogo/`.
+
+## Publicar
+
+O deploy sai no merge para o `main` de um PR de branch `deploy/…`: o GitHub Actions testa, gera o binário e o site e envia o pacote.
+O PR passa antes pelo workflow **testes**.
 
 ## Licenças de terceiros
 
 Modelos 3D em CC0 (Kenney e Quaternius), three.js em MIT e fontes em SIL OFL 1.1.
-A lista completa, com a origem de cada arquivo, está em [`prototipo/modelos/LICENCAS.md`](prototipo/modelos/LICENCAS.md).
+A lista completa, com a origem de cada arquivo, está em [`jogo/public/modelos/LICENCAS.md`](jogo/public/modelos/LICENCAS.md).
