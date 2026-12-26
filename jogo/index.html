@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Maré Cega</title>
+  <meta name="description" content="Batalha naval às cegas, à noite, num mar que brilha. Contra a Maré ou em duelo com um amigo.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Maré Cega">
+  <meta property="og:description" content="Batalha naval às cegas, com cartas de poder. Jogue no navegador.">
+  <meta name="theme-color" content="#040b11">
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/src/estilo/jogo.css">
+</head>
+<body data-tela="carregando">
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-marca" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 15q4.25-6 8.5 0t8.5 0 8.5 0 8.5 0" stroke-width="2" opacity=".55"/>
+    <path d="M5 23q19 17 38 0" stroke-width="3"/>
+    <path d="M13.5 29.5 11 35M24 32.5V39M34.5 29.5 37 35" stroke-width="3"/>
+  </symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-volta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-gira" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></symbol>
+  <symbol id="i-dado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12v8M4 8l8 4 8-4"/></symbol>
+  <symbol id="i-elo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<canvas id="cena" aria-label="Mar em três dimensões"></canvas>
+<div class="vinheta" aria-hidden="true"></div>
+<div class="alerta" aria-hidden="true"></div>
+
+<div id="carregando">
+  <svg class="marca-grande" aria-hidden="true"><use href="#i-marca"/></svg>
+  <p class="mc-rotulo mc-rotulo--plancton">Içando velas · <span id="carregando-pct">0</span>%</p>
+  <div class="barra"><i id="carregando-barra"></i></div>
+</div>
+
+<header class="topo">
+  <a class="mc-marca" href="/" id="marca" aria-label="Maré Cega, início"><svg aria-hidden="true"><use href="#i-marca"/></svg><span>Maré Cega</span></a>
+</header>
+
+<main>
+  <!-- Abertura -->
+  <section class="tela" data-tela="abertura">
+    <div class="abertura-bloco mc-cascata">
+      <p class="mc-rotulo mc-rotulo--plancton">Batalha naval · às cegas</p>
+      <h1 class="mc-colosso titulo-vivo">Maré<br><span>Cega</span></h1>
+      <p class="mc-texto">Você não vê a frota do outro lado. Só o brilho que cada tiro acorda na água.</p>
+      <div class="linha-botoes">
+        <button type="button" class="mc-botao mc-botao--grande" id="zarpar">Zarpar <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--grande" id="como-joga">Como se joga</button>
+      </div>
+    </div>
+    <p class="abertura-rodape mc-rotulo mc-rotulo--menor">23°57′S · 46°20′W<br>Lua crescente · maré enchendo</p>
+  </section>
+
+  <!-- Modo -->
+  <section class="tela" data-tela="modo">
+    <div class="centro">
+      <div class="cabeca mc-cascata">
+        <p class="mc-rotulo mc-rotulo--plancton">Passo 1 de 2</p>
+        <h2 class="mc-titulo">Adversário</h2>
+      </div>
+      <div class="modos mc-cascata">
+        <article class="mc-carta mc-carta--medusa modo">
+          <p class="mc-rotulo mc-rotulo--medusa">1 jogador</p>
+          <h3 class="mc-subtitulo">Contra a Maré</h3>
+          <p class="mc-texto mc-texto--menor">A Maré é a IA do jogo. Ela não vê sua frota: joga pelas mesmas regras que você.</p>
+          <div class="mc-alterna" id="nivel" role="group" aria-label="Força da Maré">
+            <button type="button" data-nivel="calmaria" aria-pressed="false">Calmaria</button>
+            <button type="button" data-nivel="ressaca" aria-pressed="true">Ressaca</button>
+            <button type="button" data-nivel="tormenta" aria-pressed="false">Tormenta</button>
+          </div>
+          <button type="button" class="mc-botao" id="enfrentar">Enfrentar a Maré <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+        </article>
+
+        <article class="mc-carta mc-carta--plancton modo">
+          <p class="mc-rotulo mc-rotulo--plancton">2 jogadores</p>
+          <h3 class="mc-subtitulo">Duelo</h3>
+          <p class="mc-texto mc-texto--menor">Cada um no seu aparelho. Abra uma sala e mande o link.</p>
+          <button type="button" class="mc-botao" id="abrir-sala"><svg aria-hidden="true"><use href="#i-elo"/></svg> Abrir sala</button>
+          <form class="mc-campo" id="form-codigo" novalidate>
+            <label class="mc-rotulo mc-rotulo--menor" for="codigo">Tenho um código</label>
+            <span class="campo-linha">
+              <input id="codigo" maxlength="16" placeholder="······" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+              <button type="submit" class="mc-botao mc-botao--fantasma" aria-label="Entrar na sala"><svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+            </span>
+            <p class="campo-erro" id="codigo-erro" role="alert" hidden>O código tem 6 letras ou números.</p>
+          </form>
+        </article>
+      </div>
+      <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="modo-voltar"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+    </div>
+  </section>
+
+  <!-- Sala de duelo -->
+  <section class="tela" data-tela="sala">
+    <div class="centro">
+      <article class="mc-carta mc-carta--plancton sala mc-cascata">
+        <p class="mc-rotulo mc-rotulo--plancton">Sala de duelo</p>
+        <p class="codigo-sala mc-numero" id="codigo-sala">······</p>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="copiar-link"><svg aria-hidden="true"><use href="#i-elo"/></svg> <span aria-live="polite">Copiar link da sala</span></button>
+        <input class="link-manual" id="link-manual" aria-label="Link da sala" readonly hidden>
+        <div class="mc-regua"></div>
+        <ul class="vagas">
+          <li><span class="mc-selo mc-selo--plancton">Você</span><span class="mc-texto mc-texto--menor">No convés</span></li>
+          <li id="vaga-rival" class="esperando"><span class="mc-selo mc-selo--medusa mc-selo--vivo">Rival</span><span class="mc-texto mc-texto--menor" id="vaga-texto" role="status">Esperando alguém abrir o link…</span><span class="sonar" aria-hidden="true"></span></li>
+        </ul>
+        <button type="button" class="mc-botao mc-botao--fantasma" id="sala-voltar"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+      </article>
+    </div>
+  </section>
+
+  <!-- Posicionar -->
+  <section class="tela" data-tela="posicionar">
+    <aside class="mc-carta painel-doca mc-cascata">
+      <p class="mc-rotulo mc-rotulo--plancton">Passo 2 de 2</p>
+      <h2 class="mc-subtitulo">Esconda sua frota</h2>
+      <p class="mc-texto mc-texto--menor">Escolha um navio e toque no mar. Navios não se encostam.</p>
+      <ul class="doca" id="doca"></ul>
+      <div class="linha-botoes linha-botoes--justa">
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="girar"><svg aria-hidden="true"><use href="#i-gira"/></svg> Girar <kbd class="mc-tecla">R</kbd></button>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="sortear"><svg aria-hidden="true"><use href="#i-dado"/></svg> Sortear</button>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="limpar">Limpar</button>
+      </div>
+    </aside>
+    <div class="rodape-acao">
+      <button type="button" class="mc-botao mc-botao--fantasma" id="posicionar-voltar"><svg aria-hidden="true"><use href="#i-volta"/></svg> <span>Voltar</span></button>
+      <button type="button" class="mc-botao mc-botao--grande" id="pronto" disabled><span>Pronto para a batalha</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+    </div>
+  </section>
+
+  <!-- Cartas de poder -->
+  <section class="tela" data-tela="cartas">
+    <div class="escolha">
+      <header class="cabeca mc-cascata">
+        <p class="mc-rotulo mc-rotulo--plancton">Antes de zarpar</p>
+        <h2 class="mc-titulo">Escolha três cartas</h2>
+        <p class="mc-texto mc-texto--menor">Uma de cada tipo. Cada carta vale uma vez na batalha.</p>
+      </header>
+      <div class="baralho" id="baralho"></div>
+    </div>
+    <div class="rodape-acao">
+      <button type="button" class="mc-botao mc-botao--fantasma" id="cartas-voltar"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+      <button type="button" class="mc-botao mc-botao--fantasma" id="cartas-sorte"><svg aria-hidden="true"><use href="#i-dado"/></svg> Sortear</button>
+      <button type="button" class="mc-botao mc-botao--grande" id="cartas-pronto" disabled><span aria-live="polite">Faltam 3</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+    </div>
+  </section>
+
+  <!-- Batalha -->
+  <section class="tela" data-tela="batalha">
+    <aside class="mc-carta mc-carta--plancton placar placar--seu">
+      <p class="mc-rotulo mc-rotulo--plancton">Sua frota</p>
+      <ul class="mc-frota" id="frota-sua"></ul>
+    </aside>
+    <div class="turno">
+      <span class="mc-selo mc-selo--lanterna mc-selo--vivo" id="selo-turno" role="status">Sua vez</span>
+      <p class="prazo mc-numero" id="prazo" role="timer" aria-label="Tempo do turno" hidden></p>
+      <ul class="mc-diario" id="diario" aria-label="Diário de bordo"></ul>
+    </div>
+    <aside class="mc-carta mc-carta--medusa placar placar--mare">
+      <p class="mc-rotulo mc-rotulo--medusa" id="nome-rival">Frota da Maré</p>
+      <ul class="mc-frota mc-frota--mare" id="frota-rival"></ul>
+      <div class="pips" id="pips-rival" role="img" aria-label="Cartas do rival"></div>
+    </aside>
+    <div class="mesa">
+      <div class="dica-linha">
+        <p class="mc-rotulo dica-carta" id="dica-carta" aria-live="polite"></p>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="gira-carta" hidden><svg aria-hidden="true"><use href="#i-gira"/></svg> Girar</button>
+      </div>
+      <button type="button" class="mc-botao mc-botao--lanterna mc-botao--grande" id="defender" aria-keyshortcuts="Space" hidden>Defender <kbd class="mc-tecla" aria-hidden="true">espaço</kbd><span class="janela" aria-hidden="true"></span></button>
+      <div class="mao" id="mao" aria-label="Suas cartas" role="group"></div>
+    </div>
+    <div class="rodape-acao">
+      <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="desistir"><span>Desistir</span></button>
+    </div>
+  </section>
+
+  <!-- Fim -->
+  <section class="tela" data-tela="fim">
+    <div class="centro">
+      <div class="fim-bloco mc-cascata">
+        <p class="mc-rotulo" id="fim-rotulo">Fim da batalha</p>
+        <h2 class="mc-colosso titulo-vivo" id="fim-titulo">Maré baixa</h2>
+        <p class="mc-texto" id="fim-texto"></p>
+        <dl class="numeros">
+          <div><dt class="mc-rotulo mc-rotulo--menor">Tiros</dt><dd class="mc-numero" id="st-tiros">0</dd></div>
+          <div><dt class="mc-rotulo mc-rotulo--menor">Acertos</dt><dd class="mc-numero" id="st-acertos">0</dd></div>
+          <div><dt class="mc-rotulo mc-rotulo--menor">Pontaria</dt><dd class="mc-numero" id="st-pontaria">0%</dd></div>
+          <div><dt class="mc-rotulo mc-rotulo--menor">Rodadas</dt><dd class="mc-numero" id="st-rodadas">0</dd></div>
+        </dl>
+        <div class="linha-botoes">
+          <button type="button" class="mc-botao mc-botao--grande" id="revanche"><span aria-live="polite">Revanche</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+          <button type="button" class="mc-botao mc-botao--fantasma mc-botao--grande" id="trocar">Trocar de adversário</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<p class="recado" id="recado" role="status" aria-live="polite"></p>
+
+<div id="aviso" class="mc-aviso" role="status" aria-live="polite">
+  <p class="mc-rotulo" id="aviso-sub"></p>
+  <p class="mc-titulo" id="aviso-texto"></p>
+</div>
+
+<dialog id="regras" class="folha" aria-labelledby="regras-titulo">
+  <article class="mc-carta mc-carta--solida">
+    <p class="mc-rotulo mc-rotulo--plancton">Como se joga</p>
+    <h2 class="mc-subtitulo" id="regras-titulo">Cinco coisas e pronto</h2>
+    <ol class="regras-lista">
+      <li><span class="mc-numero">1</span><p>Cada lado esconde <strong>5 navios</strong> num mar de 10 × 10.</p></li>
+      <li><span class="mc-numero">2</span><p>Na sua vez, escolha uma casa do mar adversário e atire.</p></li>
+      <li><span class="mc-numero">3</span><p><b class="cor-plancton">Anel de plâncton</b> é água. <b class="cor-brasa">Brasa</b> é acerto.</p></li>
+      <li><span class="mc-numero">4</span><p>Leve <strong>3 cartas</strong> de poder. Cada uma vale uma vez.</p></li>
+      <li><span class="mc-numero">5</span><p>Afunde os 5 antes que afundem os seus.</p></li>
+    </ol>
+    <form method="dialog"><button class="mc-botao">Entendi</button></form>
+  </article>
+</dialog>
+
+<script type="module" src="/src/principal.ts"></script>
+</body>
+</html>

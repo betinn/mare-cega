@@ -40,6 +40,7 @@ export interface Cena {
   naMao(posto: Posto | null, cabe?: boolean): void;
   /** Pousa o navio no seu mar; `queda` faz cair do alto (sorteio); `atraso` em segundos. */
   poeNavio(posto: Posto, opcoes?: { queda?: boolean; atraso?: number }): void;
+  /** Navio que já saiu do mar não é erro. */
   tiraNavio(navio: Navio): void;
   /** O navio na mão sacode: ali não cabe. */
   recusa(): void;
@@ -122,7 +123,11 @@ export interface Pedidos {
   revanche(): void;
 }
 
-/** Exportada por `telas/index.ts` como `criaTelas(cena, pedidos): Telas`. */
+/**
+ * Exportada por `telas/index.ts` como `criaTelas(cena, pedidos): Telas`.
+ * `mostra` e `fim` trocam a tela e a cena junto; `novoPreparo` só zera, não troca.
+ * O teclado (R gira, espaço defende) é das telas.
+ */
 export interface Telas {
   mostra(tela: Tela): void;
   readonly atual: Tela;
