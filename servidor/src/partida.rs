@@ -136,6 +136,10 @@ impl Jogador {
         }
     }
 
+    fn isca_revelada(&self, casa: u8) -> bool {
+        self.isca.as_ref().is_some_and(|i| i.revelada && i.casa == casa)
+    }
+
     /// Conta ao rival o resultado do tiro na casa: muda o que ele vê e devolve a versão dele.
     fn conta(&mut self, casa: u8) -> (Resultado, Option<Navio>, Option<Posto>) {
         match self.verdade(casa) {
@@ -148,8 +152,8 @@ impl Jogador {
                 }
                 (Resultado::Fundo, Some(self.frota[k].navio), Some(self.frota[k]))
             }
-            // Um acerto não diz em qual navio foi; a isca é igual a um acerto.
-            (Resultado::Acerto | Resultado::Isca, _) => {
+            // Um acerto não diz em qual navio foi; a isca é igual a um acerto até se revelar.
+            (Resultado::Acerto | Resultado::Isca, _) if !self.isca_revelada(casa) => {
                 self.visto[casa as usize] = Some(Marca::Acerto);
                 (Resultado::Acerto, None, None)
             }
@@ -658,7 +662,6 @@ impl Partida {
         for lado in 0..2 {
             self.manda(lado, Saida::Vez(self.descreve_vez(lado)));
         }
-        self.motivo = None;
     }
 
     /// Manda a primeira `vez` da batalha.

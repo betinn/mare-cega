@@ -133,7 +133,7 @@ Nunca envia: se há Casco reforçado do outro lado. A janela existe em todo tiro
 - Tiro `defendido` não conta como casa atirada: dá para atirar nela de novo. Não diz se havia navio.
 - O tiro que acaba a batalha nunca é escondido.
 
-**`isca_revelada`** `{ quem, casa, ms }`: a isca foi mordida e já caíram mais 2 tiros de quem mordeu. `quem` é o dono da isca. A casa vira água para o atirador.
+**`isca_revelada`** `{ quem, casa, ms }`: a isca foi mordida e já caíram mais 2 tiros de quem mordeu. `quem` é o dono da isca. A casa vira água para o atirador. Tiro defendido não conta nesses 2, e no retrato do dono a casa também passa a `agua`.
 
 **`nevoa_abriu`** `{ quem, tiros, cargas, ms }`: `quem` é o dono da névoa.
 

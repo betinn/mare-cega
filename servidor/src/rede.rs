@@ -106,10 +106,15 @@ async fn atende(casa: Casa, passe: Passe, mut fio: WebSocket) {
     let _ = envia(&mut fio, Message::Close(None)).await;
 }
 
+/// Só objeto: o serde aceitaria também a forma de lista.
+fn le(texto: &str) -> Option<Entrada> {
+    if texto.trim_start().starts_with('{') { serde_json::from_str(texto).ok() } else { None }
+}
+
 async fn primeira(fio: &mut WebSocket) -> Option<Entrada> {
     loop {
         match fio.recv().await?.ok()? {
-            Message::Text(texto) => return serde_json::from_str(&texto).ok(),
+            Message::Text(texto) => return le(&texto),
             Message::Ping(_) | Message::Pong(_) => {}
             _ => return None,
         }
@@ -162,7 +167,7 @@ async fn conversa(fio: &mut WebSocket, porta: &Porta, lado: Lado, conexao: u64, 
                 }
                 match quadro {
                     Message::Text(texto) => {
-                        let Ok(entrada) = serde_json::from_str(&texto) else { return };
+                        let Some(entrada) = le(&texto) else { return };
                         if porta.send(Pedido::Comando { lado, conexao, entrada }).await.is_err() {
                             return;
                         }
