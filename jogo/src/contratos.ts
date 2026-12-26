@@ -38,13 +38,13 @@ export interface Cena {
   // Posicionar
   /** Navio na mão, flutuando sobre a casa. `null` larga. */
   naMao(posto: Posto | null, cabe?: boolean): void;
-  /** Pousa o navio no seu mar; `queda` faz cair do alto (sorteio). */
+  /** Pousa o navio no seu mar; `queda` faz cair do alto (sorteio); `atraso` em segundos. */
   poeNavio(posto: Posto, opcoes?: { queda?: boolean; atraso?: number }): void;
   tiraNavio(navio: Navio): void;
   /** O navio na mão sacode: ali não cabe. */
   recusa(): void;
 
-  // Mira
+  // Mira. `realca` acumula até `semRealce`.
   realca(mar: Quem, casas: Casa[], tom: TomMira): void;
   semRealce(): void;
 
@@ -54,6 +54,7 @@ export interface Cena {
   naufragio(mar: Quem, posto: Posto): void;
 
   // Batalha: cada promessa termina quando a animação acaba, em até `ms`.
+  // As cartas só animam. Quem pinta a pista na água é o maestro, com `marca`.
   /** A bala voa. `quem` é o atirador; a casa visada acende quando o tiro é contra você. */
   voa(quem: Quem, casa: Casa, ms: number): Promise<void>;
   agua(mar: Quem, casa: Casa, ms: number): Promise<void>;
