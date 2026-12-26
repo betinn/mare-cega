@@ -14,7 +14,7 @@ Os tipos do cliente estão em `jogo/src/protocolo.ts` e os do servidor em `servi
 ## 2. Transporte
 
 - WebSocket em `/ws`, um objeto JSON por quadro de texto, com o campo `t` dizendo o tipo.
-- `GET /saude` responde `ok`. Em produção só o `/ws` é exposto.
+- `GET /saude` responde `ok` e `GET /versao`, a versão. Em produção só o `/ws` é exposto.
 - Limites do servidor:
 
 | Limite | Valor |

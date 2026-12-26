@@ -19,6 +19,12 @@ use crate::partida::Lado;
 use crate::protocolo::{Codigo, Entrada, Modo, Saida};
 use crate::sala::{Pedido, Porta, Porto};
 
+/// Commit e PR, postos pelo Actions.
+pub const VERSAO: &str = match option_env!("MARE_VERSAO") {
+    Some(versao) => versao,
+    None => "local",
+};
+
 pub const TAMANHO: usize = 1024;
 const PRIMEIRA: Duration = Duration::from_secs(10);
 const PING: Duration = Duration::from_secs(20);
@@ -40,7 +46,11 @@ pub fn rotas(origens: Vec<String>) -> Router {
         origens: origens.into(),
         conexoes: Arc::default(),
     };
-    Router::new().route("/saude", get(|| async { "ok" })).route("/ws", get(ws)).with_state(casa)
+    Router::new()
+        .route("/saude", get(|| async { "ok" }))
+        .route("/versao", get(|| async { VERSAO }))
+        .route("/ws", get(ws))
+        .with_state(casa)
 }
 
 async fn ws(
