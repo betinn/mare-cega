@@ -242,6 +242,8 @@ Sonar: `carta` → `sonar` → `vez` (mesmo lado)
 
 Em sala de canhão o tiro comum sai de um canhão no convés. O navegador manda só para onde apontou e com que força. O servidor soma o vento, o espalhamento do canhão e a rajada, calcula a curva e decide a casa. As cartas de ataque (Salva, Linha, Arpão, Carga) continuam certeiras, na casa escolhida; os tiros extras do Arpão saem do canhão.
 
+No navegador a batalha de canhão inteira se vê do convés, sem vista de cima: a força sobe o cano enquanto enche, a bala do rival vem de além do mar dele e o seu mar aparece num mini mapa. Nada disso muda as mensagens.
+
 O mar rival ocupa de -5 a 5 em `x` (coluna A a J) e em `z` (linha 1 a 10), uma unidade por casa. O canhão fica em `(0, 1,55, 12,1)`, do lado da linha 10, e o cano tem 1,3.
 
 | Medida | Valor |

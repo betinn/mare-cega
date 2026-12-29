@@ -5,7 +5,7 @@ Batalha naval às cegas, à noite, num mar que brilha. No navegador, no celular 
 
 Dois modos: contra **a Maré**, a adversária do jogo, em três níveis, ou **duelo** entre duas pessoas, por link.
 
-Dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em que a bala cai na casa tocada, ou o **canhão**, em que você mira do convés, em primeira pessoa, e a bala faz a curva com o vento.
+Dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em que a bala cai na casa tocada, ou o **canhão**, em que a batalha inteira se vê do convés, em primeira pessoa: você mira, a bala faz a curva com o vento, a do adversário vem pela frente e o seu mar aparece num mini mapa.
 
 ## Regras
 

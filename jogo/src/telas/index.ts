@@ -83,7 +83,8 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     ...avisos,
     ...menus,
     ...batalha.telas,
-    ...canhao.telas,
+    // O convés só existe na tela da batalha.
+    canhao: (estado) => canhao.telas.canhao(atual === 'batalha' ? estado : null),
     mostra,
     get atual() {
       return atual;

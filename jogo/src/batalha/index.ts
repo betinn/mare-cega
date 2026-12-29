@@ -322,7 +322,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
     carregarCanhao: () => batalha?.carregaCanhao(),
     dispararCanhao: () => batalha?.disparaCanhao(),
     cancelarCanhao: () => batalha?.cancelaCanhao(),
-    deixarCanhao: () => batalha?.deixaCanhao(),
+    tocarMeuMar: (casa) => batalha?.toca({ mar: 'voce', casa }, true),
     desistir: () => batalha?.desiste(),
     revanche() {
       if (rivalSaiu || !emSala) return telas.revanche('impossivel');
