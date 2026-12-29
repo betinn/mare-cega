@@ -109,29 +109,7 @@ export class Batalha {
     this.acabou = false;
     this.atirei = false;
 
-    this.frota = r.frota.map(({ navio, casa, horiz }) => ({ navio, casa, horiz }));
-    this.fundos = { voce: [], rival: [...r.afundados_rival] };
-    for (const p of r.frota) {
-      const posto = { navio: p.navio, casa: p.casa, horiz: p.horiz };
-      this.cena.poeNavio(posto);
-      if (p.afundado) {
-        this.fundos.voce.push(posto);
-        this.cena.naufragio('voce', posto);
-      }
-    }
-    for (const { casa, marca } of r.seu_mar) this.marca('voce', casa, marca);
-    for (const posto of r.afundados_rival) this.cena.naufragio('rival', posto);
-    for (const { casa, marca } of r.mar_rival) this.marca('rival', casa, marca);
-    for (const posto of r.afundados_rival) this.aguaEmVolta(posto);
-    for (const p of r.pistas) {
-      if (p.t === 'sonar') this.pista(p.casas, p.achou ? 'talvez' : 'vazio');
-      else if (p.t === 'gaivota') this.pista(p.casas, 'talvez');
-      else if (p.cascos === null) this.cargas.set(p.casa, p.casas);
-      else this.pista(p.casas, p.cascos ? 'talvez' : 'vazio');
-    }
-    this.iscaEm = r.isca?.casa ?? null;
-    this.vindo = null;
-    this.cena.isca(this.iscaEm, r.isca?.mordida);
+    this.refazMares(r);
 
     this.cartas = r.cartas.map((c) => ({ id: c.carta, usada: c.usada }));
     this.gastas = new Set(r.cartas.filter((c) => c.usada).map((c) => c.carta));
@@ -155,6 +133,35 @@ export class Batalha {
     }
     if (r.vez) this.aplicaVez(r.vez, performance.now());
     else this.atualiza();
+  }
+
+  /** Navios, marcas e pistas dos dois mares, como o servidor os tem. */
+  private refazMares(r: Retrato): void {
+    this.frota = r.frota.map(({ navio, casa, horiz }) => ({ navio, casa, horiz }));
+    this.fundos = { voce: [], rival: [...r.afundados_rival] };
+    for (const p of r.frota) {
+      const posto = { navio: p.navio, casa: p.casa, horiz: p.horiz };
+      this.cena.poeNavio(posto);
+      if (p.afundado) {
+        this.fundos.voce.push(posto);
+        this.cena.naufragio('voce', posto);
+      }
+    }
+    for (const { casa, marca } of r.seu_mar) this.marca('voce', casa, marca);
+    for (const posto of r.afundados_rival) this.cena.naufragio('rival', posto);
+    for (const { casa, marca } of r.mar_rival) this.marca('rival', casa, marca);
+    for (const posto of r.afundados_rival) this.aguaEmVolta(posto);
+    for (const p of r.pistas) this.refazPista(p);
+    this.iscaEm = r.isca?.casa ?? null;
+    this.vindo = null;
+    this.cena.isca(this.iscaEm, r.isca?.mordida);
+  }
+
+  private refazPista(p: Retrato['pistas'][number]): void {
+    if (p.t === 'sonar') this.pista(p.casas, p.achou ? 'talvez' : 'vazio');
+    else if (p.t === 'gaivota') this.pista(p.casas, 'talvez');
+    else if (p.cascos === null) this.cargas.set(p.casa, p.casas);
+    else this.pista(p.casas, p.cascos ? 'talvez' : 'vazio');
   }
 
   // ── Mensagens ─────────────────────────────────────────────────────

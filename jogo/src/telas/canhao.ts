@@ -15,7 +15,7 @@ const NOMES: Partial<Record<CasaMini, string>> = {
   isca: 'isca mordida',
 };
 /** Marcas que são tiro do rival: ao chegar, a casa pisca. */
-const TIROS: readonly CasaMini[] = ['agua', 'acerto', 'fundo', 'defendido', 'isca'];
+const TIROS: ReadonlySet<CasaMini> = new Set(['agua', 'acerto', 'fundo', 'defendido', 'isca']);
 
 /** Soltar o Fogo até esta distância do botão ainda dispara; mais longe, desiste. */
 const FOLGA = 56;
@@ -26,6 +26,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
   const luneta = botao('#luneta');
   const medidor = pega('#medidor');
   const mapa = pega('#minimapa');
+  const mapaDito = pega('#minimapa-dito');
   const vento = pega('#vento');
   const seta = pega('#vento-seta');
   const nos = pega('#vento-nos');
@@ -55,7 +56,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
       if (marca === pintado[casa]) return;
       const i = casas[casa]!;
       i.className = marca === 'nada' ? '' : `m-${marca}`;
-      if (novo && TIROS.includes(marca)) i.classList.add('caiu');
+      if (novo && TIROS.has(marca)) i.classList.add('caiu');
     });
     pintado = [...mar];
     if (alvo !== vindo) {
@@ -67,7 +68,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
     const feridas = conta('acerto') + conta('fundo');
     let texto = `Seu mar: ${conta('navio')} casas de navio inteiras, ${feridas} atingidas`;
     if (alvo !== null) texto += `. Bala vindo em ${coordenada(alvo)}`;
-    mapa.setAttribute('aria-label', texto);
+    mapaDito.textContent = texto;
   }
 
   mapa.addEventListener('click', (ev) => {
