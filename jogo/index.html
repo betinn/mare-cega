@@ -68,33 +68,34 @@
   <section class="tela" data-tela="modo">
     <div class="centro">
       <div class="cabeca mc-cascata">
-        <p class="mc-rotulo mc-rotulo--plancton">Passo 1 de 2</p>
+        <p class="mc-rotulo mc-rotulo--plancton" id="modo-passo">Passo 1 de 2</p>
         <h2 class="mc-titulo">Adversário</h2>
       </div>
       <div class="tiro mc-cascata">
-        <fieldset class="mc-alterna" id="tiro" aria-label="Tiro">
+        <fieldset class="mc-alterna" id="tiro" aria-label="Modo de jogo">
           <button type="button" data-tiro="classico" aria-pressed="true">Tiro clássico</button>
           <button type="button" data-tiro="canhao" aria-pressed="false">Canhão</button>
+          <button type="button" data-tiro="tempestade" aria-pressed="false">Tempestade</button>
         </fieldset>
         <p class="mc-texto mc-texto--menor" id="tiro-texto">Toque na casa e o tiro cai nela.</p>
       </div>
       <div class="modos mc-cascata">
         <article class="mc-carta mc-carta--medusa modo">
-          <p class="mc-rotulo mc-rotulo--medusa">1 jogador</p>
-          <h3 class="mc-subtitulo">Contra a Maré</h3>
-          <p class="mc-texto mc-texto--menor">A Maré é a IA do jogo. Ela não vê sua frota: joga pelas mesmas regras que você.</p>
-          <div class="mc-alterna" id="nivel" role="group" aria-label="Força da Maré">
+          <p class="mc-rotulo mc-rotulo--medusa" id="modo-um-0">1 jogador</p>
+          <h3 class="mc-subtitulo" id="modo-um-1">Contra a Maré</h3>
+          <p class="mc-texto mc-texto--menor" id="modo-um-2">A Maré é a IA do jogo. Ela não vê sua frota: joga pelas mesmas regras que você.</p>
+          <div class="mc-alterna" id="nivel" role="group" aria-label="Dificuldade">
             <button type="button" data-nivel="calmaria" aria-pressed="false">Calmaria</button>
             <button type="button" data-nivel="ressaca" aria-pressed="true">Ressaca</button>
             <button type="button" data-nivel="tormenta" aria-pressed="false">Tormenta</button>
           </div>
-          <button type="button" class="mc-botao" id="enfrentar">Enfrentar a Maré <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+          <button type="button" class="mc-botao" id="enfrentar"><span>Enfrentar a Maré</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
         </article>
 
         <article class="mc-carta mc-carta--plancton modo">
-          <p class="mc-rotulo mc-rotulo--plancton">2 jogadores</p>
-          <h3 class="mc-subtitulo">Duelo</h3>
-          <p class="mc-texto mc-texto--menor">Cada um no seu aparelho. Abra uma sala e mande o link.</p>
+          <p class="mc-rotulo mc-rotulo--plancton" id="modo-varios-0">2 jogadores</p>
+          <h3 class="mc-subtitulo" id="modo-varios-1">Duelo</h3>
+          <p class="mc-texto mc-texto--menor" id="modo-varios-2">Cada um no seu aparelho. Abra uma sala e mande o link.</p>
           <button type="button" class="mc-botao" id="abrir-sala"><svg aria-hidden="true"><use href="#i-elo"/></svg> Abrir sala</button>
           <form class="mc-campo" id="form-codigo" novalidate>
             <label class="mc-rotulo mc-rotulo--menor" for="codigo">Tenho um código</label>
@@ -215,6 +216,65 @@
     </div>
   </section>
 
+  <!-- Tempestade: sala -->
+  <section class="tela" data-tela="saguao">
+    <div class="centro">
+      <article class="mc-carta mc-carta--plancton sala saguao mc-cascata">
+        <p class="mc-rotulo mc-rotulo--plancton">Tempestade · até 5</p>
+        <p class="codigo-sala mc-numero" id="tp-codigo">······</p>
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="tp-copiar"><svg aria-hidden="true"><use href="#i-elo"/></svg> <span aria-live="polite">Copiar link da sala</span></button>
+        <input class="link-manual" id="tp-link" aria-label="Link da sala" readonly hidden>
+        <form class="mc-campo" id="tp-form-nome">
+          <label class="mc-rotulo mc-rotulo--menor" for="tp-nome">Seu nome</label>
+          <input id="tp-nome" maxlength="12" placeholder="Capitão" autocomplete="nickname" spellcheck="false" enterkeyhint="done">
+        </form>
+        <ul class="tp-lugares" id="tp-lugares" aria-live="polite"></ul>
+        <div class="linha-botoes">
+          <button type="button" class="mc-botao" id="tp-comecar">Começar <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+          <button type="button" class="mc-botao mc-botao--fantasma" id="tp-voltar"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Tempestade: no mar -->
+  <section class="tela tp" data-tela="tempestade">
+    <div class="tp-agua" id="tp-agua" aria-hidden="true"></div>
+    <div class="tp-golpe" id="tp-golpe" aria-hidden="true"></div>
+    <ul class="tp-naus" id="tp-naus" aria-label="Barcos"></ul>
+    <canvas class="tp-radar" id="tp-radar" aria-hidden="true"></canvas>
+    <ul class="tp-notas" id="tp-notas" role="log" aria-live="polite"></ul>
+    <p class="tp-contagem mc-numero" id="tp-contagem" role="timer"></p>
+    <p class="mc-selo mc-selo--medusa mc-selo--vivo tp-fora" id="tp-fora" role="status" hidden>Na tempestade</p>
+    <p class="mc-texto mc-texto--menor tp-dica"><span class="tp-dica-mouse">Clique para prender a mira · clique atira · botão direito, luneta</span></p>
+    <div class="tp-mina" id="tp-mina">
+      <p class="mc-rotulo" id="tp-mina-dito" role="status">Preparando a mina</p>
+      <i aria-hidden="true"></i>
+      <button type="button" class="mc-botao" id="tp-outra" hidden><span>Jogar de novo</span></button>
+    </div>
+    <div class="tp-botoes">
+      <button type="button" class="mc-botao mc-botao--fantasma" id="tp-luneta" aria-pressed="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-luneta"/></svg> <span>Luneta</span> <kbd class="mc-tecla" aria-hidden="true">L</kbd></button>
+      <button type="button" class="mc-botao mc-botao--brasa mc-botao--grande" id="tp-fogo" aria-keyshortcuts="Space">Fogo <kbd class="mc-tecla" aria-hidden="true">espaço</kbd></button>
+    </div>
+    <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno tp-sair" id="tp-sair"><span>Sair</span></button>
+  </section>
+
+  <!-- Tempestade: pódio -->
+  <section class="tela" data-tela="podio">
+    <article class="mc-carta mc-carta--plancton tp-podio mc-cascata">
+      <p class="mc-rotulo mc-rotulo--plancton" id="tp-podio-rotulo">Fim da batalha</p>
+      <h2 class="mc-titulo" id="tp-podio-titulo"></h2>
+      <table>
+        <thead><tr><td></td><th scope="col">Barco</th><th scope="col">Acertos</th><th scope="col">Afundou</th></tr></thead>
+        <tbody id="tp-ordem"></tbody>
+      </table>
+      <div class="linha-botoes">
+        <button type="button" class="mc-botao" id="tp-revanche"><span aria-live="polite">Jogar de novo</span></button>
+        <button type="button" class="mc-botao mc-botao--fantasma" id="tp-largar">Sair</button>
+      </div>
+    </article>
+  </section>
+
   <!-- Fim -->
   <section class="tela" data-tela="fim">
     <div class="centro">
@@ -255,6 +315,7 @@
       <li><span class="mc-numero">4</span><p>Leve <strong>3 cartas</strong> de poder. Cada uma vale uma vez.</p></li>
       <li><span class="mc-numero">5</span><p>Afunde os 5 antes que afundem os seus.</p></li>
     </ol>
+    <p class="mc-texto mc-texto--menor">Na <strong>Tempestade</strong> não há turno: seu barco navega sozinho, você mira e atira para qualquer lado. Cinco tiros afundam. Fique no mar calmo, que encolhe. Quem afunda solta minas.</p>
     <form method="dialog"><button class="mc-botao">Entendi</button></form>
   </article>
 </dialog>

@@ -34,6 +34,13 @@ const MEIO: f64 = 2.5;
 const BOCA: f64 = 0.95;
 const COSTADO: f64 = 1.8;
 
+/// Discos do casco, da popa à proa, e a distância mínima entre os de dois barcos.
+const DISCOS: [f64; 3] = [-1.8, 0.0, 1.8];
+const FOLGA: f64 = 2.7;
+
+/// Tempo de um barco ir a pique.
+const PIQUE: u32 = tiques(6000);
+
 const VELOCIDADE: f64 = 1.7;
 /// Quanto do andar sobra com cada vida, de 0 a 5.
 const FOLEGO: [f64; 6] = [0.0, 0.5, 0.62, 0.74, 0.87, 1.0];
@@ -95,6 +102,8 @@ pub struct Nau {
     pub vida: u8,
     /// Colocação de quem afundou, ou 1 para quem venceu.
     pub lugar: u8,
+    /// Tique em que o casco afundado some de vez.
+    some_em: u32,
     /// Para onde o piloto vai, e até quando.
     ponto: (f64, f64),
     ponto_ate: u32,
@@ -156,6 +165,7 @@ impl Mar {
                     guina: 0.0,
                     vida: VIDA,
                     lugar: 0,
+                    some_em: 0,
                     ponto: (0.0, 0.0),
                     ponto_ate: 0,
                     recarrega: 0,
@@ -186,6 +196,11 @@ impl Mar {
 
     pub fn acabou(&self) -> bool {
         self.vivos <= 1
+    }
+
+    /// Ainda há casco ali: navega, ou está indo a pique.
+    fn ocupa(&self, i: usize) -> bool {
+        self.vivo(i) || self.k < self.naus[i].some_em
     }
 
     pub fn vivo(&self, i: usize) -> bool {
@@ -302,7 +317,7 @@ impl Mar {
         vz += bz / borda * aperto;
         // Longe dos outros cascos, contando para onde eles vão.
         for (j, n) in self.naus.iter().enumerate() {
-            if j == i || n.vida == 0 {
+            if j == i || !self.ocupa(j) {
                 continue;
             }
             let (ox, oz) = (x - n.x - n.rumo.sin() * 1.5, z - n.z + n.rumo.cos() * 1.5);
@@ -322,19 +337,26 @@ impl Mar {
     }
 
     /// Dois cascos não ocupam o mesmo lugar: escorregam para os lados, sem dano.
+    /// Cada casco são três discos ao longo do comprimento; valem os dois mais próximos.
     fn afasta(&mut self) {
         for i in 0..LUGARES {
             for j in i + 1..LUGARES {
-                if !self.vivo(i) || !self.vivo(j) {
+                // Quem está indo a pique não sai do lugar, e os outros não passam por cima.
+                let (vi, vj) = (self.vivo(i), self.vivo(j));
+                if !(vi || vj) || !self.ocupa(i) || !self.ocupa(j) {
                     continue;
                 }
-                let (dx, dz) = (self.naus[j].x - self.naus[i].x, self.naus[j].z - self.naus[i].z);
+                let (a, b) = (&self.naus[i], &self.naus[j]);
+                let pares = DISCOS.iter().flat_map(|&p| DISCOS.iter().map(move |&q| (a.no_eixo(p), b.no_eixo(q))));
+                let entre = pares.map(|((ax, az), (bx, bz))| (bx - ax, bz - az));
+                let Some((dx, dz)) = entre.min_by(|p, q| p.0.hypot(p.1).total_cmp(&q.0.hypot(q.1))) else { continue };
                 let d = dx.hypot(dz).max(0.01);
-                let falta = 2.9 - d;
-                if falta > 0.0 {
-                    let e = (falta * 0.5).min(0.06);
+                let e = ((FOLGA - d) * 0.5).clamp(0.0, 0.1);
+                if vi {
                     self.naus[i].x -= dx / d * e;
                     self.naus[i].z -= dz / d * e;
+                }
+                if vj {
                     self.naus[j].x += dx / d * e;
                     self.naus[j].z += dz / d * e;
                 }
@@ -443,7 +465,8 @@ impl Mar {
         nau.lugar = self.vivos;
         nau.vel = 0.0;
         nau.guina = 0.0;
-        nau.mina_em = self.k + tiques(6000);
+        nau.some_em = self.k + PIQUE;
+        nau.mina_em = self.k + PIQUE;
         nau.bot_em = self.k + tiques(9000);
         self.vivos -= 1;
         self.saidas.push(Saida::Afundou { alvo: alvo as u8, por, causa, lugar: nau.lugar });
@@ -555,6 +578,11 @@ impl Mina {
 }
 
 impl Nau {
+    /// Ponto do eixo do barco, a tanto do meio: positivo é para a proa.
+    fn no_eixo(&self, ao: f64) -> (f64, f64) {
+        (self.x + self.rumo.sin() * ao, self.z - self.rumo.cos() * ao)
+    }
+
     /// O ponto no casco: quanto para a proa e quanto para o lado.
     fn no_casco(&self, x: f64, z: f64) -> (f64, f64) {
         let (dx, dz) = (x - self.x, z - self.z);
@@ -740,6 +768,30 @@ mod testes {
         }
         assert!(curvas > 20 * 90, "quase não fazem curva: {curvas}");
         assert!(fora < 20 * 90 * 5 / 10, "saem demais: {fora}");
+    }
+
+    #[test]
+    fn um_casco_nao_entra_no_outro() {
+        let (mut juntos, mut total) = (0, 0);
+        for semente in 0..20 {
+            let mut mar = Mar::novo(Sorte::com_semente(semente));
+            for _ in 0..20 * 90 {
+                mar.tique();
+                for i in 0..LUGARES {
+                    for j in i + 1..LUGARES {
+                        if mar.vivo(i) && mar.vivo(j) {
+                            total += 1;
+                            let toca = DISCOS.iter().any(|&p| {
+                                let (x, z) = mar.naus[i].no_eixo(p);
+                                mar.naus[j].encosta(x, z, 0.4)
+                            });
+                            juntos += u32::from(toca);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(juntos * 200 < total, "cascos atravessados: {juntos} de {total}");
     }
 
     /// Números para acertar o ritmo: `cargo test ritmo -- --ignored --nocapture`.

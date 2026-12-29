@@ -1,6 +1,7 @@
 // O maestro: leva a pessoa de sala em sala e entrega cada mensagem a quem mostra.
 import type { Cena, Pedidos, Ponteiro, Rede, Tela, Telas } from '../contratos';
 import type { Casa, CodigoErro, Entrada, Modo, Saida } from '../protocolo';
+import { criaTempestade, ehDoMar } from '../tempestade';
 import { Batalha } from './batalha';
 import { rivalDe } from './textos';
 
@@ -43,6 +44,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
   let relogioRecado = 0;
   let ignoraVolta = false;
   let ponteiro = '';
+  const tempestade = criaTempestade(cena, () => telas, rede);
 
   // ── Recados ───────────────────────────────────────────────────────
 
@@ -88,6 +90,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
 
   function limpa(): void {
     zeraRodada();
+    tempestade.limpa();
     contagem(null);
     recado(null);
     emSala = false;
@@ -248,6 +251,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
         telas.esperandoRival(false);
         return recado(cod === 'frota_invalida' ? 'Frota recusada. Posicione de novo.' : 'Cartas recusadas. Escolha de novo.', true);
       default:
+        if (codigo && modo === 'tempestade') return tempestade.recusa(cod);
         if (batalha && !fimChegou) return batalha.recusa(cod);
         // Recusado antes de haver sala.
         if (!codigo) return volta('modo', 'Não deu para entrar.');
@@ -256,13 +260,18 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
   }
 
   function recebe(m: Saida): void {
+    if (ehDoMar(m)) return tempestade.recebe(m);
     switch (m.t) {
       case 'sala':
         modo = m.modo;
         canhao = m.canhao === true;
         codigo = m.codigo;
         emSala = true;
+        if (modo === 'tempestade') tempestade.entra(codigo);
         return;
+      case 'saguao':
+        voltando = false;
+        return tempestade.saguao(m);
       case 'rival':
         return rival(m);
       case 'preparo':
@@ -298,6 +307,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
       contagem(null);
       recado('Conexão caiu. Voltando…');
       batalha?.desliga();
+      tempestade.desliga();
     } else {
       // A ficha fica guardada: recarregar ainda pode achar o lugar.
       const tela = telas.atual === 'carregando' ? 'abertura' : 'modo';
@@ -309,6 +319,9 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
     // Sala comum não fala de canhão: a mensagem segue igual à de sempre.
     contraMare: (nivel, comCanhao) => abre({ t: 'criar', modo: 'mare', nivel, ...(comCanhao ? { canhao: true } : {}) }),
     abrirSala: (comCanhao) => abre({ t: 'criar', modo: 'duelo', ...(comCanhao ? { canhao: true } : {}) }),
+    tempestade: (nivel) => abre({ t: 'criar', modo: 'tempestade', ...(nivel ? { nivel } : {}) }),
+    comecar: () => tempestade.comeca(),
+    nome: (nome) => rede.envia({ t: 'nome', nome }),
     entrarSala: (cod) => abre({ t: 'entrar', codigo: cod }),
     sair() {
       larga();

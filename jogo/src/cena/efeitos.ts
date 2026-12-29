@@ -101,6 +101,67 @@ export class Efeitos {
     this.fumo.atualiza(dt);
   }
 
+  // ── Miudezas da Tempestade ────────────────────────────────────────
+
+  /** Um ponto do rastro aceso de uma bala. */
+  rastro(p: THREE.Vector3): void {
+    for (let i = 0; i < 2; i++) {
+      this.luz.emite({
+        x: p.x + sorteio(-0.05, 0.05), y: p.y + sorteio(-0.05, 0.05), z: p.z + sorteio(-0.05, 0.05),
+        cor: i ? PALETA.lanterna : PALETA.brasa, brilho: 1.7, tam: 0.3, tamFim: 0.02, vida: sorteio(0.3, 0.6), alfa: 0.75,
+      });
+    }
+  }
+
+  /** O clarão e a fumaça na boca de um canhão. */
+  boca(p: THREE.Vector3, dir: THREE.Vector3): void {
+    this.luz.emite({ x: p.x, y: p.y, z: p.z, cor: BRANCO_QUENTE, brilho: 2.4, tam: 2.2, tamFim: 0.3, vida: 0.16, alfa: 0.85 });
+    for (let i = 0; i < 12; i++) {
+      const v = sorteio(1, 5);
+      this.fumo.emite({
+        x: p.x, y: p.y, z: p.z,
+        vx: dir.x * v + sorteio(-0.5, 0.5), vy: dir.y * v + sorteio(0, 0.8), vz: dir.z * v + sorteio(-0.5, 0.5),
+        cor: CINZA, tam: 0.3, tamFim: sorteio(0.9, 1.6), vida: sorteio(0.5, 1.1), arrasto: 2.6, alfa: 0.4,
+      });
+    }
+  }
+
+  /** Um novelo de fumaça de casco ferido. */
+  fumaca(p: THREE.Vector3, tam: number): void {
+    this.fumo.emite({
+      x: p.x + sorteio(-0.2, 0.2), y: p.y, z: p.z + sorteio(-0.2, 0.2),
+      vx: sorteio(-0.1, 0.35), vy: sorteio(0.9, 1.5), vz: sorteio(-0.2, 0.2),
+      cor: Math.random() < 0.6 ? FUMACA : CINZA, tam: 0.4 * tam, tamFim: 2 * tam, vida: sorteio(1.8, 3), alfa: 0.62,
+    });
+  }
+
+  /** Espuma na esteira ou em volta de um casco que afunda. */
+  espuma(x: number, z: number, espalha: number, forca = 1): void {
+    this.luz.emite({
+      x: x + sorteio(-espalha, espalha), y: 0.12, z: z + sorteio(-espalha, espalha), vy: 0.05,
+      cor: Math.random() < 0.4 ? PALETA.osso : PALETA.plancton, brilho: 0.8 * forca,
+      tam: sorteio(0.16, 0.34) * forca, tamFim: 0.5 * forca, vida: sorteio(0.7, 1.5), alfa: 0.35,
+    });
+  }
+
+  /** Água que entra: gotas em arco. */
+  jato(p: THREE.Vector3, vx: number, vy: number, vz: number): void {
+    this.luz.emite({
+      x: p.x + sorteio(-0.08, 0.08), y: p.y, z: p.z + sorteio(-0.08, 0.08),
+      vx: vx + sorteio(-0.3, 0.3), vy: vy + sorteio(-0.4, 0.6), vz: vz + sorteio(-0.3, 0.3),
+      cor: Math.random() < 0.35 ? PALETA.osso : PALETA.plancton, brilho: sorteio(0.6, 1.2),
+      tam: sorteio(0.06, 0.16), tamFim: 0.04, vida: sorteio(0.45, 0.8), grav: -9.8, alfa: 0.85,
+    });
+  }
+
+  /** Uma gota de chuva perto de quem olha. */
+  chuva(olho: THREE.Vector3): void {
+    this.luz.emite({
+      x: olho.x + sorteio(-9, 9), y: olho.y + sorteio(2, 6), z: olho.z + sorteio(-9, 9), vx: 3, vy: -17,
+      cor: PALETA.lua, brilho: 0.5, tam: 0.06, tamFim: 0.05, vida: 0.5, alfa: 0.5,
+    });
+  }
+
   /** Fogo que fica aceso em `onde` até `apaga()`. */
   fogo(onde: Onde, tam = 1): Fogo {
     const chama: Chama = {

@@ -24,7 +24,7 @@ Os tipos do cliente estão em `jogo/src/protocolo.ts` e os do servidor em `servi
 | Primeira mensagem | até 10 s depois de conectar |
 | Conexões por endereço | 12 |
 | Salas criadas ou tentativas de entrar por endereço | 20 por minuto |
-| Conexões e salas no total | 400 e 200 |
+| Conexões e salas no total | 400 e 200, das quais 12 de Tempestade |
 
 - Passar do tamanho ou da taxa, mandar JSON inválido, tipo ou campo desconhecido fecha a conexão.
 - O servidor manda ping a cada 20 s e fecha se nada chega em 60 s.
@@ -48,7 +48,7 @@ Os tipos do cliente estão em `jogo/src/protocolo.ts` e os do servidor em `servi
 
 | `t` | Campos | Quando vale | Regra |
 | --- | --- | --- | --- |
-| `criar` | `modo`: `mare` ou `duelo`; `nivel`: `calmaria`, `ressaca` ou `tormenta` (só em `mare`); `canhao`: `true` para sala de canhão (opcional) | primeira mensagem | cria a sala |
+| `criar` | `modo`: `mare`, `duelo` ou `tempestade` (seção 10); `nivel`: `calmaria`, `ressaca` ou `tormenta` (só em `mare`); `canhao`: `true` para sala de canhão (opcional) | primeira mensagem | cria a sala |
 | `entrar` | `codigo` | primeira mensagem | sala de duelo em `espera` |
 | `voltar` | `codigo`, `ficha` | primeira mensagem | retoma o lugar depois de queda ou recarga; a conexão antiga é fechada |
 | `pronto` | `frota`: 5 postos; `cartas`: 3 | `preparo`, uma vez | frota completa, dentro do mar, sem navio encostado nem na diagonal; 3 cartas, no máximo uma por tipo |
@@ -266,6 +266,54 @@ Vento e espalhamento por nível da Maré. No duelo vale o da `ressaca`.
 
 A Maré também dispara: mira no meio da casa que escolheu, compensa o vento que recebeu na `vez` e treme a mão um pouco, mais na `calmaria` e menos na `tormenta`.
 
-## 10. Link da sala
+## 10. Tempestade
+
+O modo em tempo real, para até 5 pessoas. Não usa turno, frota, carta nem vento, e as fases e mensagens são outras.
+O servidor simula o mar 20 vezes por segundo e manda um retrato a cada 200 ms; tiros, golpes e minas vão na hora em que acontecem.
+Tudo o que se vê é igual para todos: não há segredo a filtrar.
+
+**Sala.** `criar` com `modo: "tempestade"`. Com `nivel`, é uma pessoa contra 4 bots e a partida larga na hora. Sem `nivel`, é uma sala com código e link, que larga quando alguém manda `comecar`. Bots ocupam os lugares vagos. Quem chega no meio assume o barco de um bot, de preferência um que ainda navega. Há no máximo 12 salas de Tempestade ao mesmo tempo; passou disso, `lotado`.
+
+**Queda.** O lugar de quem caiu fica guardado por 90 s (45 s na espera) e um bot atira por ele. `voltar` com a ficha devolve o barco e o retrato completo. O cliente troca a conexão sozinho se passar 4 s sem mensagem durante a partida.
+
+### Medidas
+
+- **giro** e **rumo**: radianos no mundo. 0 aponta para z negativo, positivo vira para a direita.
+- **k**: relógio da partida, em tiques de 50 ms.
+- **barco**: `[x, z, rumo, velocidade, guinada]`. O navegador projeta a curva entre um retrato e outro.
+- **olho**: `[x, z, raio]` do mar calmo.
+- Mar calmo: raio 23. Fecha até 8 entre 10 s e 80 s depois da largada, e some entre 95 s e 115 s. Fora dele, um raio cai no barco 4 s depois e a cada 4,5 s.
+- Barco: 5 de vida, um tiro tira 1. Anda a 1,7 por segundo e perde velocidade a cada golpe. O casco acertável tem 5 de comprimento e 1,9 de largura no meio.
+- Canhão: eixo a 2,3 da água, qualquer `giro`, recarga de 2,4 s. `alcance` vai de 3,7 a 22,5 e o servidor escolhe elevação e pólvora pela tabela de tiro. A conta do voo é a da seção 9, sem vento.
+- Mina: só de quem afundou. A primeira sai 6 s depois do naufrágio e as outras a cada 9 s. Arma em 1,5 s, dura 26 s, tira 1 de vida e estoura se levar um tiro. No máximo 4 no mar, dentro do mar calmo e a 3,6 de qualquer barco.
+
+### Do cliente
+
+| `t` | Campos | Regra |
+| --- | --- | --- |
+| `comecar` | | larga a partida na espera. Depois que ninguém mais navega entre as pessoas presentes, pede outra: larga quando todos pedirem ou em 10 s |
+| `nome` | `nome` | até 12 letras, números e espaços; vazio volta ao padrão |
+| `fogo` | `giro`, `alcance` | navegando, depois da largada, com o canhão carregado |
+| `mina` | `x`, `z` | afundado, com a mina pronta |
+| `sair` | | o barco volta a ser de bot |
+
+### Do servidor
+
+| `t` | Campos | Quando |
+| --- | --- | --- |
+| `sala` | `codigo`, `ficha`, `modo`, `nivel` | ao sentar |
+| `saguao` | `fase` (`espera`, `batalha`, `fim`), `eu`, `lugares`: 5 de `{ nome, bot, presente, pronto }`, `prazo_ms` | a cada mudança de quem está na sala; `prazo_ms` conta para a próxima partida |
+| `arena` | `eu`, `largada`, `naus`: `{ vida, lugar }`, `minas`, `k`, `olho`, `n`: 5 barcos | na largada, ao chegar no meio e ao voltar |
+| `mar` | `k`, `olho`, `n` | 5 vezes por segundo |
+| `bala` | `id`, `de`, `k`, `x`, `z`, `giro`, `elev`, `vel` | um tiro saiu; o navegador refaz o voo |
+| `impacto` | `causa` (`bala`, `mina`, `raio`), `id`, `de`, `alvo`, `vida`, `x`, `y`, `z` | um barco foi ferido |
+| `afundou` | `alvo`, `por`, `causa`, `lugar` | foi a pique; `lugar` é a colocação |
+| `mina` | `id`, `de`, `x`, `z` | caiu no mar |
+| `mina_fim` | `id`, `estouro` | estourou ou perdeu a validade |
+| `podio` | `ordem`: `{ i, lugar, tiros, acertos, afundou }` | sobrou um |
+
+Recusa: `erro` com `fora_de_hora`, `mira_invalida` ou `casa_invalida` (mina em lugar que não pode), sem efeito na partida.
+
+## 11. Link da sala
 
 `/#sala=CODIGO`. O código vai no fragmento, que o navegador não manda ao servidor de arquivos, então não aparece em log.

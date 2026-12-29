@@ -3,6 +3,7 @@
 
 @import "../../../design-system/tokens.css";
 @import "../../../design-system/componentes.css";
+@import "./tempestade.css";
 
 :root {
   --borda: clamp(var(--no-3), 3vw, var(--no-8));
