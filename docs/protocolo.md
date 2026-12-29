@@ -38,6 +38,7 @@ Os tipos do cliente estão em `jogo/src/protocolo.ts` e os do servidor em `servi
 - **posto**: `{ navio, casa, horiz }`. `casa` é a ponta de menor índice; `horiz: true` cresce na coluna, `false` na linha.
 - **carta**: `salva`, `linha`, `arpao`, `carga` (ataque); `casco`, `nevoa`, `isca` (defesa); `sonar`, `farol`, `gaivota` (informação); `tentaculo`, `ressaca` (maré).
 - **ms**: em mensagem do servidor, o tempo até o servidor seguir em frente. A animação daquele evento precisa caber nele.
+- **sala de canhão**: sala criada com `canhao: true`. Nela o tiro comum é mirado (`disparar`) e quem decide onde a bala cai é o servidor. A seção 9 tem as medidas.
 
 ## 4. Fases
 
@@ -47,11 +48,12 @@ Os tipos do cliente estão em `jogo/src/protocolo.ts` e os do servidor em `servi
 
 | `t` | Campos | Quando vale | Regra |
 | --- | --- | --- | --- |
-| `criar` | `modo`: `mare` ou `duelo`; `nivel`: `calmaria`, `ressaca` ou `tormenta` (só em `mare`) | primeira mensagem | cria a sala |
+| `criar` | `modo`: `mare` ou `duelo`; `nivel`: `calmaria`, `ressaca` ou `tormenta` (só em `mare`); `canhao`: `true` para sala de canhão (opcional) | primeira mensagem | cria a sala |
 | `entrar` | `codigo` | primeira mensagem | sala de duelo em `espera` |
 | `voltar` | `codigo`, `ficha` | primeira mensagem | retoma o lugar depois de queda ou recarga; a conexão antiga é fechada |
 | `pronto` | `frota`: 5 postos; `cartas`: 3 | `preparo`, uma vez | frota completa, dentro do mar, sem navio encostado nem na diagonal; 3 cartas, no máximo uma por tipo |
-| `atirar` | `casa` | sua vez | casa ainda não atirada |
+| `atirar` | `casa` | sua vez, fora de sala de canhão | casa ainda não atirada |
+| `disparar` | `giro`, `forca` | sua vez, em sala de canhão | `giro` em radianos, de -0,74 a 0,74 (0 aponta para o meio do mar rival, positivo vira para a coluna J); `forca` de 0 a 1 |
 | `carta` | `carta` e a mira dela (abaixo) | sua vez | na mão, não usada, não travada, uma por turno |
 | `defender` | `tiro` | enquanto o tiro do rival voa | ter `casco` livre e não travado; `tiro` é o número do voo atual |
 | `desistir` | | `batalha` | derrota |
@@ -76,7 +78,7 @@ Campo a mais ou a menos é erro.
 
 ### Sala
 
-**`sala`** `{ codigo, ficha, modo, nivel }`: resposta a `criar`, `entrar` e `voltar`. `ficha` é o segredo que permite voltar ao lugar.
+**`sala`** `{ codigo, ficha, modo, nivel, canhao }`: resposta a `criar`, `entrar` e `voltar`. `ficha` é o segredo que permite voltar ao lugar. `canhao: true` só vem em sala de canhão; em sala comum o campo não existe.
 Nunca envia: a ficha do rival.
 
 **`rival`** `{ estado, pronto, prazo_ms }`: `estado` é `esperando`, `presente`, `ausente` (caiu; perde o lugar em `prazo_ms`) ou `saiu`.
@@ -113,11 +115,14 @@ Vem sempre que alguém pode agir, inclusive quando a vez continua com o mesmo la
 - `sua_nevoa`, `rival_nevoa`: turnos que faltam para cada névoa abrir.
 - `prazo_ms`: só no duelo. Se acabar, a vez passa. Três seguidas e o lado perde.
 - `motivo`: nulo ou `tempo`, quando a vez passou por tempo.
+- `vento`: `{ x, z }`, só em sala de canhão. É o vento do próximo disparo, igual para os dois lados, cada um no seu mar: `x` empurra para a coluna J e `z` para a linha 10 do mar em que a bala cai. Muda um pouco depois de cada disparo.
 
 ### Tiro
 
 **`voo`** `{ tiro, quem, casa, ms }`: a bala saiu; `quem` é o atirador. Vai igual aos dois. `ms` é a janela para `defender`.
 Nunca envia: se há Casco reforçado do outro lado. A janela existe em todo tiro.
+
+No disparo de canhão, `casa` é onde a bala vai cair, já decidido: nulo se for fora do mar. O atirador recebe também `bala` `{ giro, elev, vel, vento }`, o disparo como saiu de verdade, com o espalhamento do canhão e a rajada, para desenhar a mesma curva que o servidor calculou. O rival não recebe `bala`. Tiro de carta nunca tem `bala`.
 
 **`tiro`** `{ tiro, quem, casa, resultado, navio, posto, ms }`: a bala caiu.
 
@@ -131,6 +136,7 @@ Nunca envia: se há Casco reforçado do outro lado. A janela existe em todo tiro
 | qualquer um dos três primeiros, com névoa | `nevoa`, `navio` e `posto` nulos | o resultado de verdade |
 
 - Tiro `defendido` não conta como casa atirada: dá para atirar nela de novo. Não diz se havia navio.
+- Só do canhão: `fora` (caiu fora do mar, `casa` nula) e `repetida` (caiu em casa já atirada). Os dois lados recebem igual. Nada muda no mar, o tiro está gasto e a sequência do Arpão acaba. Não dá para usar o Casco reforçado contra essas balas: `defender` volta `casa_invalida` e a carta fica.
 - O tiro que acaba a batalha nunca é escondido.
 
 **`isca_revelada`** `{ quem, casa, ms }`: a isca foi mordida e já caíram mais 2 tiros de quem mordeu. `quem` é o dono da isca. A casa vira água para o atirador. Tiro defendido não conta nesses 2, e no retrato do dono a casa também passa a `agua`.
@@ -191,6 +197,7 @@ Nunca envia: a posição da frota que sobrou.
 | `fora_de_hora` | não é sua vez ou não é a fase |
 | `frota_invalida`, `cartas_invalidas` | recusa do `pronto` |
 | `casa_invalida` | casa fora do mar, repetida ou proibida |
+| `mira_invalida` | `giro` ou `forca` fora da faixa, ou que não é número |
 | `carta_indisponivel` | não está na mão, já usada, travada ou segunda no turno |
 | `tarde` | a janela de defesa fechou |
 
@@ -201,8 +208,9 @@ Na conexão que nunca entrou em sala, o servidor fecha depois do erro.
 | Evento | `ms` |
 | --- | --- |
 | `voo` de tiro único | 1700 |
+| `voo` de disparo de canhão | o tempo de voo da bala, entre 1400 e 2400 |
 | `voo` da Salva e da Linha | 1200 |
-| `tiro` com `agua`, `defendido` ou `nevoa` para o atirador | 1000 |
+| `tiro` com `agua`, `defendido`, `nevoa`, `fora` ou `repetida` para o atirador | 1000 |
 | `tiro` com `acerto` para o atirador (isca inclusive) | 1200 |
 | `tiro` com `fundo` para o atirador | 3000 |
 | `carta` | 1100 |
@@ -222,12 +230,40 @@ Na conexão que nunca entrou em sala, o servidor fecha depois do erro.
 
 Tiro comum: `voo` → `tiro` → (`isca_revelada`) → (`nevoa_abriu`) → `vez`
 
+Disparo de canhão: `disparar` → `voo` (com `bala` para quem atirou) → `tiro` → (`isca_revelada`) → (`nevoa_abriu`) → `vez` (com o `vento` novo)
+
 Salva: `carta` → `voo` → `tiro` → `voo` → `tiro` → `voo` → `tiro` → `vez`
 
 Arpão com acerto: `carta` → `voo` → `tiro` → `vez` (mesmo lado, `arpao: 2`) → `atirar` …
 
 Sonar: `carta` → `sonar` → `vez` (mesmo lado)
 
-## 9. Link da sala
+## 9. Canhão
+
+Em sala de canhão o tiro comum sai de um canhão no convés. O navegador manda só para onde apontou e com que força. O servidor soma o vento, o espalhamento do canhão e a rajada, calcula a curva e decide a casa. As cartas de ataque (Salva, Linha, Arpão, Carga) continuam certeiras, na casa escolhida; os tiros extras do Arpão saem do canhão.
+
+O mar rival ocupa de -5 a 5 em `x` (coluna A a J) e em `z` (linha 1 a 10), uma unidade por casa. O canhão fica em `(0, 1,55, 12,1)`, do lado da linha 10, e o cano tem 1,3.
+
+| Medida | Valor |
+| --- | --- |
+| `forca` 0 a 1 | elevação de 22° a 40°, velocidade de 6,4 a 15,4 |
+| Gravidade e arrasto | 9,8 e 0,28 (o arrasto puxa a bala para a velocidade do vento) |
+| Passo da conta | 1/120 s, Euler semi-implícito, até 900 passos |
+| Alcance sem vento | de 6,1 a 19,7 |
+| Casa | `coluna = piso(x + 5)`, `linha = piso(z + 5)`; fora de 0 a 9, é `fora` |
+
+A conta é a mesma em `servidor/src/canhao.rs` e em `jogo/src/cena/canhao/balistica.ts`. O navegador só a usa para desenhar: a prévia da mira (sem vento) e a curva da `bala` que o servidor mandou.
+
+Vento e espalhamento por nível da Maré. No duelo vale o da `ressaca`.
+
+| Nível | Vento | Espalhamento do giro e da pólvora |
+| --- | --- | --- |
+| `calmaria` | nenhum | 0,004 rad e 0,4% |
+| `ressaca` | 1,6 a 4,4, sem rajada | 0,005 rad e 0,5% |
+| `tormenta` | 4,2 a 7,4, com rajada de 0,55 | 0,007 rad e 0,7% |
+
+A Maré também dispara: mira no meio da casa que escolheu, compensa o vento que recebeu na `vez` e treme a mão um pouco, mais na `calmaria` e menos na `tormenta`.
+
+## 10. Link da sala
 
 `/#sala=CODIGO`. O código vai no fragmento, que o navegador não manda ao servidor de arquivos, então não aparece em log.

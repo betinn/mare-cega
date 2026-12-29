@@ -1,10 +1,11 @@
 // As telas do jogo. Não sabem de rede nem de 3D: pedem ao maestro e mostram o que ele manda.
-// O teclado é daqui: R gira, espaço defende.
+// O teclado é daqui: R gira, espaço defende e, no convés, dispara o canhão.
 
 import type { Cena, Pedidos, Tela, Telas } from '../contratos';
 import type { Casa } from '../protocolo';
 import { criaAvisos } from './avisos';
 import { criaBatalha } from './batalha';
+import { criaCanhao } from './canhao';
 import { criaFim } from './fim';
 import { criaMenus } from './menus';
 import { criaPreparo } from './preparo';
@@ -25,7 +26,10 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     if (tela === atual) return;
     const antes = atual;
     if (antes === 'posicionar') preparo.larga();
-    if (antes === 'batalha') batalha.sai();
+    if (antes === 'batalha') {
+      batalha.sai();
+      canhao.sai();
+    }
     if (tela === 'abertura' || tela === 'modo' || tela === 'sala') preparo.descarta();
     atual = tela;
     document.body.dataset.tela = tela;
@@ -44,6 +48,7 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
   const menus = criaMenus(pedidos, mostra, agora);
   const preparo = criaPreparo(cena, pedidos, mostra, agora);
   const batalha = criaBatalha(pedidos);
+  const canhao = criaCanhao(cena, pedidos);
   const fim = criaFim(pedidos, () => {
     mostra('modo');
     pedidos.sair();
@@ -57,6 +62,8 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
       ev.preventDefault();
       engoleEspaco = true;
       batalha.defende();
+    } else if (atual === 'batalha' && canhao.tecla(ev, true)) {
+      ev.preventDefault();
     } else if (ev.key.toLowerCase() === 'r' && !ev.repeat) {
       if (atual === 'posicionar') preparo.gira();
       else if (atual === 'batalha') batalha.teclaGirar();
@@ -67,6 +74,8 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     if (ev.key === ' ' && engoleEspaco) {
       ev.preventDefault();
       engoleEspaco = false;
+    } else if (canhao.tecla(ev, false)) {
+      ev.preventDefault();
     }
   });
 
@@ -74,6 +83,7 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     ...avisos,
     ...menus,
     ...batalha.telas,
+    ...canhao.telas,
     mostra,
     get atual() {
       return atual;

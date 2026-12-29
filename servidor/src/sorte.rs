@@ -31,6 +31,17 @@ impl Sorte {
         (self.proximo() % n.max(1) as u64) as usize
     }
 
+    /// De 0 (inclusive) a 1 (exclusive).
+    pub fn fracao(&mut self) -> f64 {
+        (self.proximo() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// Sorteio em sino, com média 0 e desvio 1.
+    pub fn sino(&mut self) -> f64 {
+        let raio = (-2.0 * (1.0 - self.fracao()).ln()).sqrt();
+        raio * (std::f64::consts::TAU * self.fracao()).cos()
+    }
+
     /// Verdadeiro em `pct` por cento das vezes.
     pub fn chance(&mut self, pct: usize) -> bool {
         self.ate(100) < pct

@@ -133,8 +133,12 @@ async fn acha_lugar(
     }
     let achada = |codigo: &str| casa.porto.acha(codigo).ok_or(Codigo::SalaNaoExiste);
     let (porta, ficha) = match entrada {
-        Entrada::Criar { modo: Modo::Mare, nivel: Some(nivel) } => (casa.porto.abre(Modo::Mare, Some(nivel))?, None),
-        Entrada::Criar { modo: Modo::Duelo, nivel: None } => (casa.porto.abre(Modo::Duelo, None)?, None),
+        Entrada::Criar { modo: Modo::Mare, nivel: Some(nivel), canhao } => {
+            (casa.porto.abre(Modo::Mare, Some(nivel), canhao)?, None)
+        }
+        Entrada::Criar { modo: Modo::Duelo, nivel: None, canhao } => {
+            (casa.porto.abre(Modo::Duelo, None, canhao)?, None)
+        }
         Entrada::Entrar { codigo } => (achada(&codigo)?, None),
         Entrada::Voltar { codigo, ficha } => (achada(&codigo)?, Some(ficha)),
         _ => return Err(Codigo::ForaDeHora),

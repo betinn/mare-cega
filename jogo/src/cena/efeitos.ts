@@ -49,12 +49,6 @@ export class Efeitos {
     this.palco = palco;
     this.relogio = relogio;
     palco.cena.add(this.fumo.pontos, this.luz.pontos, this.clarao);
-    const escala = () => {
-      this.luz.escala.value = palco.escalaPontos;
-      this.fumo.escala.value = palco.escalaPontos;
-    };
-    palco.aoRedimensionar.push(escala);
-    escala();
 
     const { grupo, tam } = normaliza(instancia('cannon-ball').obj, { altura: 0.42 });
     grupo.children[0]!.position.y -= tam.y / grupo.scale.y / 2;
@@ -63,6 +57,9 @@ export class Efeitos {
   }
 
   private atualiza(dt: number, t: number): void {
+    // A cada quadro: a luneta do canhão muda o campo de visão sem mudar o tamanho da tela.
+    this.luz.escala.value = this.palco.escalaPontos;
+    this.fumo.escala.value = this.palco.escalaPontos;
     // Plâncton solto no ar, sempre perto da câmera.
     const alvo = this.palco.cam.alvo;
     this.acumMotes += dt * 26;

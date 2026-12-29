@@ -54,7 +54,7 @@ pub struct Porto(Arc<Mutex<HashMap<String, Porta>>>);
 const LETRAS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 impl Porto {
-    pub fn abre(&self, modo: Modo, nivel: Option<Nivel>) -> Result<Porta, Codigo> {
+    pub fn abre(&self, modo: Modo, nivel: Option<Nivel>, canhao: bool) -> Result<Porta, Codigo> {
         let mut salas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if salas.len() >= SALAS {
             return Err(Codigo::Lotado);
@@ -72,7 +72,7 @@ impl Porto {
         tokio::spawn(async move {
             // Dentro da tarefa, para a vaga ser devolvida até se a sala quebrar.
             let _vaga = vaga;
-            Sala::nova(codigo, modo, nivel).roda(pedidos).await;
+            Sala::nova(codigo, modo, nivel, canhao).roda(pedidos).await;
         });
         Ok(porta)
     }
@@ -109,6 +109,8 @@ struct Sala {
     codigo: String,
     modo: Modo,
     nivel: Option<Nivel>,
+    /// O tiro comum é de canhão.
+    canhao: bool,
     fase: FaseSala,
     assentos: [Option<Assento>; 2],
     prontos: [Option<(Vec<Posto>, Vec<Carta>)>; 2],
@@ -133,11 +135,12 @@ fn falta(ate: Option<Instant>) -> Option<u32> {
 }
 
 impl Sala {
-    fn nova(codigo: String, modo: Modo, nivel: Option<Nivel>) -> Self {
+    fn nova(codigo: String, modo: Modo, nivel: Option<Nivel>, canhao: bool) -> Self {
         Self {
             codigo,
             modo,
             nivel,
+            canhao,
             fase: FaseSala::Espera,
             assentos: [None, None],
             prontos: [None, None],
@@ -269,6 +272,7 @@ impl Sala {
             // Defender não mexe no relógio do voo.
             Entrada::Defender { tiro } => return partida.defende(lado, tiro),
             Entrada::Atirar { casa } => partida.atira(lado, casa)?,
+            Entrada::Disparar { giro, forca } => partida.dispara(lado, giro, forca)?,
             Entrada::Carta(jogada) => partida.joga(lado, &jogada)?,
             Entrada::Desistir {} => partida.entrega(lado, MotivoFim::Desistencia),
             _ => return Err(Codigo::ForaDeHora),
@@ -349,7 +353,9 @@ impl Sala {
             // Contra a Maré, quem começa é o jogador.
             let comeca = if duelo { sorte.ate(2) } else { 1 - DELA };
             let partida = Partida::nova([a.clone(), b.clone()], comeca, duelo.then_some(TURNO_MS), sorte);
-            self.partida = Some(partida);
+            // No duelo não há nível: o vento é o do meio.
+            let vento = self.nivel.unwrap_or(Nivel::Ressaca);
+            self.partida = Some(if self.canhao { partida.com_canhao(vento) } else { partida });
             self.fase = FaseSala::Batalha;
             self.preparo_ate = None;
             for lado in 0..2 {
@@ -395,7 +401,7 @@ impl Sala {
                 (Saida::Vez(Vez { quem: Quem::Voce, .. }), Modo::Mare) if lado == DELA => {
                     self.mare_em = Some(em(900 + Sorte::do_sistema().ate(900) as u32));
                 }
-                (Saida::Voo { quem: Quem::Rival, tiro, casa, .. }, Modo::Mare) if lado == DELA => {
+                (Saida::Voo { quem: Quem::Rival, tiro, casa: Some(casa), .. }, Modo::Mare) if lado == DELA => {
                     let quer = self.mare.as_mut().is_some_and(|m| m.defende(*casa));
                     if let (true, Some(p)) = (quer, self.partida.as_mut()) {
                         let _ = p.defende(DELA, *tiro);
@@ -412,12 +418,13 @@ impl Sala {
         let (Some(mare), Some(partida)) = (&mut self.mare, &mut self.partida) else { return };
         let feito = match mare.joga() {
             Entrada::Atirar { casa } => partida.atira(DELA, casa),
+            Entrada::Disparar { giro, forca } => partida.dispara(DELA, giro, forca),
             Entrada::Carta(jogada) => partida.joga(DELA, &jogada),
             _ => Err(Codigo::ForaDeHora),
         };
         if feito.is_err() {
             // Jogada recusada não pode parar a partida: atira na primeira casa que valer.
-            let _ = (0..CASAS as u8).any(|casa| partida.atira(DELA, casa).is_ok());
+            partida.atira_onde_der(DELA);
         }
         self.andou();
     }
@@ -447,7 +454,8 @@ impl Sala {
     fn apresenta(&mut self, lado: Lado) {
         if let Some(assento) = &self.assentos[lado] {
             let ficha = assento.ficha.clone();
-            let sala = Saida::Sala { codigo: self.codigo.clone(), ficha, modo: self.modo, nivel: self.nivel };
+            let (codigo, canhao) = (self.codigo.clone(), self.canhao);
+            let sala = Saida::Sala { codigo, ficha, modo: self.modo, nivel: self.nivel, canhao };
             self.manda(lado, sala);
         }
     }

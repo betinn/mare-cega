@@ -29,6 +29,9 @@ export class Palco {
   /** Chamado depois de cada mudança de tamanho. */
   readonly aoRedimensionar: (() => void)[] = [];
   escalaPontos = 600;
+  /** Campo de visão imposto pelo convés do canhão. Nulo: o da tela. */
+  private campoFixo: number | null = null;
+  private dpr = 1;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly composer: EffectComposer;
   private readonly ceu = criaCeu();
@@ -98,13 +101,25 @@ export class Palco {
     this.renderer.setSize(l, a, false);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(l, a);
+    this.dpr = dpr;
     this.camera.aspect = l / a;
-    this.camera.fov = l / a < 0.8 ? 50 : 38;
-    this.camera.updateProjectionMatrix();
-    this.escalaPontos = (a * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    this.aplicaCampo();
     for (const f of this.aoRedimensionar) f();
     // Mudar o tamanho apaga o canvas: redesenha já, sem piscar.
     if (this.rodando) this.composer.render(0);
+  }
+
+  /** Impõe um campo de visão, em graus. Nulo devolve o da tela. */
+  campo(graus: number | null): void {
+    if (graus === this.campoFixo) return;
+    this.campoFixo = graus;
+    this.aplicaCampo();
+  }
+
+  private aplicaCampo(): void {
+    this.camera.fov = this.campoFixo ?? (this.camera.aspect < 0.8 ? 50 : 38);
+    this.camera.updateProjectionMatrix();
+    this.escalaPontos = (this.alturaTela * this.dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
   }
 
   // Ponto do mar debaixo do ponteiro.

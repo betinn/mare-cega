@@ -6,6 +6,7 @@
 
 use std::collections::VecDeque;
 
+use crate::canhao::{Ares, GIRO_MAX};
 use crate::protocolo::*;
 use crate::regras::*;
 use crate::sorte::Sorte;
@@ -165,10 +166,21 @@ impl Jogador {
     }
 }
 
+/// Onde a bala vai cair.
+#[derive(Clone, Copy, PartialEq)]
+enum Queda {
+    /// Numa casa ainda não atirada.
+    Casa(u8),
+    /// Só no canhão: numa casa já atirada. O tiro se perde.
+    Repetida(u8),
+    /// Só no canhão: fora do mar.
+    Fora,
+}
+
 /// O que falta acontecer neste turno, em ordem.
 #[derive(Clone, Copy)]
 enum Tarefa {
-    Voo { casa: u8, ms: u32 },
+    Voo { queda: Queda, ms: u32, bala: Option<Bala> },
     LeCarga(u8),
     Sonar(u8),
     Farol,
@@ -181,7 +193,7 @@ enum Passo {
     Vez,
     /// Bala no ar.
     Voo {
-        casa: u8,
+        queda: Queda,
         ms: u32,
         defendido: bool,
     },
@@ -206,6 +218,8 @@ pub struct Partida {
     fim: Option<(Lado, MotivoFim)>,
     motivo: Option<MotivoVez>,
     prazo_ms: Option<u32>,
+    /// O vento, quando o tiro comum é de canhão.
+    canhao: Option<Ares>,
     sorte: Sorte,
     pub saidas: Vec<(Lado, Saida)>,
 }
@@ -232,9 +246,16 @@ impl Partida {
             fim: None,
             motivo: None,
             prazo_ms,
+            canhao: None,
             sorte,
             saidas: Vec::new(),
         }
+    }
+
+    /// O tiro comum passa a ser de canhão, mirado com [`Self::dispara`]. O `nivel` é o do vento.
+    pub fn com_canhao(mut self, nivel: Nivel) -> Self {
+        self.canhao = Some(Ares::novo(nivel, &mut self.sorte));
+        self
     }
 
     /// Lado que pode agir agora, ou nada se há bala no ar ou animação em curso.
@@ -259,18 +280,57 @@ impl Partida {
 
     pub fn atira(&mut self, de: Lado, casa: u8) -> Result<(), Codigo> {
         self.confere_vez(de)?;
+        // Em sala de canhão, tiro certeiro é só o das cartas.
+        if self.canhao.is_some() {
+            return Err(Codigo::ForaDeHora);
+        }
+        self.tiro_certeiro(de, casa)
+    }
+
+    fn tiro_certeiro(&mut self, de: Lado, casa: u8) -> Result<(), Codigo> {
         if !self.lados[1 - de].livre(casa) {
             return Err(Codigo::CasaInvalida);
         }
+        self.gasta_tiro(de);
+        self.agenda.push_back(Tarefa::Voo { queda: Queda::Casa(casa), ms: VOO_MS, bala: None });
+        self.segue();
+        Ok(())
+    }
+
+    /// O tiro de canhão. O navegador diz para onde apontou e com que força; onde a bala cai,
+    /// com o vento e o espalhamento, é decidido aqui.
+    pub fn dispara(&mut self, de: Lado, giro: f32, forca: f32) -> Result<(), Codigo> {
+        self.confere_vez(de)?;
+        let Some(ares) = &mut self.canhao else { return Err(Codigo::ForaDeHora) };
+        // A folga é para o arredondamento do navegador. Um número que não é número não passa.
+        if !(f64::from(giro).abs() <= GIRO_MAX + 0.01 && (0.0..=1.0).contains(&forca)) {
+            return Err(Codigo::MiraInvalida);
+        }
+        let (bala, pouso) = ares.dispara(giro, forca, &mut self.sorte);
+        ares.vira(&mut self.sorte);
+        let queda = match pouso.casa() {
+            Some(casa) if self.lados[1 - de].livre(casa) => Queda::Casa(casa),
+            Some(casa) => Queda::Repetida(casa),
+            None => Queda::Fora,
+        };
+        self.gasta_tiro(de);
+        self.agenda.push_back(Tarefa::Voo { queda, ms: pouso.ms(), bala: Some(bala) });
+        self.segue();
+        Ok(())
+    }
+
+    /// Tiro certeiro na primeira casa livre, para a vez de quem joga sozinho nunca travar a partida.
+    pub fn atira_onde_der(&mut self, de: Lado) -> bool {
+        self.confere_vez(de).is_ok() && (0..CASAS as u8).any(|casa| self.tiro_certeiro(de, casa).is_ok())
+    }
+
+    fn gasta_tiro(&mut self, de: Lado) {
         if self.arpao > 0 {
             self.arpao -= 1;
         } else {
             self.tiros -= 1;
         }
         self.agiu(de);
-        self.agenda.push_back(Tarefa::Voo { casa, ms: VOO_MS });
-        self.segue();
-        Ok(())
     }
 
     pub fn joga(&mut self, de: Lado, jogada: &Jogada) -> Result<(), Codigo> {
@@ -318,7 +378,7 @@ impl Partida {
     /// Confere a mira e devolve o que a carta faz acontecer.
     fn mira(&self, de: Lado, jogada: &Jogada) -> Result<Vec<Tarefa>, Codigo> {
         let mar = &self.lados[1 - de];
-        let voo = |casa, ms| Tarefa::Voo { casa, ms };
+        let voo = |casa, ms| Tarefa::Voo { queda: Queda::Casa(casa), ms, bala: None };
         let certo = |vale: bool| if vale { Ok(()) } else { Err(Codigo::CasaInvalida) };
         let Jogada { carta, casa, casas, horiz } = jogada;
 
@@ -372,13 +432,15 @@ impl Partida {
     pub fn defende(&mut self, de: Lado, tiro: u32) -> Result<(), Codigo> {
         let livre = self.lados[de].tem_livre(Carta::Casco);
         match &mut self.passo {
-            Passo::Voo { defendido, .. } if de != self.vez && tiro == self.voo => {
+            Passo::Voo { defendido, queda: Queda::Casa(_), .. } if de != self.vez && tiro == self.voo => {
                 if !livre {
                     return Err(Codigo::CartaIndisponivel);
                 }
                 *defendido = true;
                 Ok(())
             }
+            // A bala vai se perder: não há o que defender, e o casco fica guardado.
+            Passo::Voo { .. } if de != self.vez && tiro == self.voo => Err(Codigo::CasaInvalida),
             _ => Err(Codigo::Tarde),
         }
     }
@@ -420,7 +482,9 @@ impl Partida {
     /// O tempo de [`Self::espera`] passou.
     pub fn avanca(&mut self) {
         match self.passo {
-            Passo::Voo { casa, defendido, .. } => self.cai(casa, defendido),
+            Passo::Voo { queda: Queda::Casa(casa), defendido, .. } => self.cai(casa, defendido),
+            Passo::Voo { queda: Queda::Repetida(casa), .. } => self.perde(Some(casa), Resultado::Repetida),
+            Passo::Voo { queda: Queda::Fora, .. } => self.perde(None, Resultado::Fora),
             Passo::Pausa(_) => self.segue(),
             Passo::Vez | Passo::Fim => {}
         }
@@ -432,7 +496,7 @@ impl Partida {
             return self.encerra(vencedor, motivo);
         }
         match self.agenda.pop_front() {
-            Some(Tarefa::Voo { casa, ms }) => self.dispara(casa, ms),
+            Some(Tarefa::Voo { queda, ms, bala }) => self.lanca(queda, ms, bala),
             Some(Tarefa::LeCarga(casa)) => self.le_carga(casa),
             Some(Tarefa::Sonar(casa)) => self.sonar(casa),
             Some(Tarefa::Farol) => self.farol(),
@@ -442,13 +506,33 @@ impl Partida {
         }
     }
 
-    fn dispara(&mut self, casa: u8, ms: u32) {
+    fn lanca(&mut self, queda: Queda, ms: u32, bala: Option<Bala>) {
         self.voo += 1;
         self.lados[self.vez].atirou += 1;
-        self.passo = Passo::Voo { casa, ms, defendido: false };
+        self.passo = Passo::Voo { queda, ms, defendido: false };
+        let casa = match queda {
+            Queda::Casa(casa) | Queda::Repetida(casa) => Some(casa),
+            Queda::Fora => None,
+        };
         for lado in 0..2 {
-            self.manda(lado, Saida::Voo { tiro: self.voo, quem: ponto(lado, self.vez), casa, ms });
+            // Só quem disparou vê a própria bala do convés.
+            let bala = bala.filter(|_| lado == self.vez);
+            self.manda(lado, Saida::Voo { tiro: self.voo, quem: ponto(lado, self.vez), casa, ms, bala });
         }
+    }
+
+    /// A bala do canhão não achou casa nova: o tiro se perde e nada muda no mar.
+    fn perde(&mut self, casa: Option<u8>, resultado: Resultado) {
+        if self.no_arpao {
+            self.no_arpao = false;
+            self.arpao = 0;
+        }
+        let (tiro, atirador) = (self.voo, self.vez);
+        for lado in 0..2 {
+            let quem = ponto(lado, atirador);
+            self.manda(lado, Saida::Tiro { tiro, quem, casa, resultado, navio: None, posto: None, ms: TIRO_MS });
+        }
+        self.passo = Passo::Pausa(TIRO_MS);
     }
 
     fn cai(&mut self, casa: u8, defendido: bool) {
@@ -497,7 +581,8 @@ impl Partida {
         }
         let tiro = self.voo;
         for (lado, (resultado, navio, posto)) in [(atirador, dele), (dono, seu)] {
-            self.manda(lado, Saida::Tiro { tiro, quem: ponto(lado, atirador), casa, resultado, navio, posto, ms });
+            let (quem, casa) = (ponto(lado, atirador), Some(casa));
+            self.manda(lado, Saida::Tiro { tiro, quem, casa, resultado, navio, posto, ms });
         }
 
         let mut pausa = ms;
@@ -683,6 +768,7 @@ impl Partida {
             rodada: self.rodada,
             prazo_ms: self.prazo_ms,
             motivo: self.motivo,
+            vento: self.canhao.as_ref().map(Ares::vento),
         }
     }
 

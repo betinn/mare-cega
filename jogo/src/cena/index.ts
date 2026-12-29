@@ -1,8 +1,10 @@
 // O mar em 3D. Implementa `Cena` (ver ../contratos.ts).
 
 import * as THREE from 'three';
-import type { Cena, Ponteiro, Tela } from '../contratos';
+import type { Cena, CenaCanhao, MedidaCanhao, Ponteiro, Tela } from '../contratos';
 import type { Quem } from '../protocolo';
+import { Canhao } from './canhao';
+import { MAR } from './canhao/medidas';
 import { Cenario, VITRINE } from './cenario';
 import { Efeitos } from './efeitos';
 import { disposicao, vistaBatalha, vistaPreparo, type Disposicao } from './enquadro';
@@ -15,6 +17,7 @@ import { Relogio } from './tempo';
 interface Montada {
   partida: Partida;
   cenario: Cenario;
+  canhao: Canhao;
 }
 
 const MENUS: Tela[] = ['abertura', 'modo', 'sala'];
@@ -24,6 +27,8 @@ const GRADES: Record<Tela, [number, number]> = {
   posicionar: [1, 0], cartas: [0.6, 0], batalha: [0.75, 1], fim: [0.6, 0.6],
 };
 
+const feito = Promise.resolve();
+
 export function criaCena(canvas: HTMLCanvasElement): Cena {
   const palco = new Palco(canvas);
   const relogio = new Relogio();
@@ -32,6 +37,9 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   let vitoria = false;
   let lugares: Disposicao = disposicao(palco.camera.aspect);
   let proxFesta = 0;
+  /** No convés, ao canhão: só o mar rival à vista, no centro do mundo. */
+  let noCanhao = false;
+  let medir: (m: MedidaCanhao) => void = () => {};
   let apontar: (p: Ponteiro | null) => void = () => {};
   let tocar: (p: Ponteiro) => void = () => {};
 
@@ -59,7 +67,8 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     const nova = disposicao(palco.camera.aspect);
     const mudou = nova.ladoALado !== lugares.ladoALado;
     lugares = nova;
-    if (!m) return;
+    // No convés os mares estão noutro lugar: a tela se acerta na volta.
+    if (!m || noCanhao) return;
     if (mudou) {
       m.partida.disposicao(lugares);
       m.cenario.disposicao(lugares.ladoALado);
@@ -69,11 +78,61 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     if (mudou && palco.cam.parada) palco.cam.salta();
   });
 
+  // ── Canhão ────────────────────────────────────────────────────────
+
+  function saiDoCanhao(): void {
+    if (!m || !noCanhao) return;
+    noCanhao = false;
+    m.canhao.liga(false);
+    palco.campo(null);
+    m.partida.semRealce();
+    m.partida.disposicao(lugares);
+    m.cenario.disposicao(lugares.ladoALado);
+    const [voce, rival] = GRADES[tela];
+    m.partida.grades(voce, rival, 0.2);
+    aplicaCamera();
+    if (palco.cam.parada) palco.cam.salta();
+  }
+
+  const canhao: CenaCanhao = {
+    get ativo() {
+      return noCanhao;
+    },
+    entra(casa) {
+      if (!m || tela !== 'batalha') return;
+      if (!noCanhao) {
+        noCanhao = true;
+        m.partida.semRealce();
+        // O seu mar fica longe, fora de vista.
+        m.partida.disposicao({ ladoALado: false, mares: { voce: { x: 0, z: 300 }, rival: MAR } });
+        m.cenario.disposicao(true);
+        m.partida.grades(0, 1, 0.2);
+        m.canhao.liga(true);
+      }
+      m.canhao.visa(casa, true);
+    },
+    sai: saiDoCanhao,
+    visa: (casa) => m?.canhao.visa(casa),
+    vento: (v) => m?.canhao.vento(v),
+    arma: (sim) => m?.canhao.arma(sim),
+    carrega: () => void m?.canhao.carrega(),
+    cancela: () => m?.canhao.cancela(),
+    solta: () => m?.canhao.solta() ?? null,
+    voa: (bala, ms) => m?.canhao.voa(bala, ms) ?? feito,
+    luneta: (sim) => m?.canhao.luneta(sim),
+    tecla: (codigo, apertada) => m?.canhao.tecla(codigo, apertada) ?? false,
+    aoMedir(f) {
+      medir = f;
+      m?.canhao.aoMedir(f);
+    },
+  };
+
   // ── Telas ─────────────────────────────────────────────────────────
 
   function aplicaTela(antes: Tela): void {
     if (!m) return;
     const { partida, cenario } = m;
+    if (tela !== 'batalha') saiDoCanhao();
     if (antes === 'posicionar') partida.larga();
     if (antes !== tela) partida.semRealce();
     if (MENUS.includes(tela) || (tela === 'posicionar' && antes === 'fim')) partida.limpa();
@@ -91,7 +150,7 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   function ponteiroEm(ev: PointerEvent): Ponteiro | null {
     if (!m || (tela !== 'posicionar' && tela !== 'batalha')) return null;
     if (!palco.pontoNoMar(ev.clientX, ev.clientY, ponto)) return null;
-    const mares: Quem[] = tela === 'batalha' ? ['voce', 'rival'] : ['voce'];
+    const mares: Quem[] = noCanhao ? ['rival'] : tela === 'batalha' ? ['voce', 'rival'] : ['voce'];
     for (const mar of mares) {
       const casa = m.partida.casaEm(ponto.x, ponto.z, mar);
       if (casa !== null) return { mar, casa };
@@ -110,7 +169,8 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   let baixou: { id: number; x: number; y: number } | null = null;
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   canvas.addEventListener('pointermove', (ev) => {
-    if (ev.isPrimary) move(ev);
+    // Arrastando a mira do canhão, o dedo não está escolhendo casa.
+    if (ev.isPrimary && !m?.canhao.arrastando) move(ev);
   });
   canvas.addEventListener('pointerdown', (ev) => {
     if (!ev.isPrimary || ev.button !== 0) return;
@@ -121,7 +181,7 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     if (baixou?.id !== ev.pointerId) return;
     const perto = Math.hypot(ev.clientX - baixou.x, ev.clientY - baixou.y) < 10;
     baixou = null;
-    if (!perto) return;
+    if (!perto || m?.canhao.arrastando) return;
     const p = move(ev);
     if (p) tocar(p);
   });
@@ -147,7 +207,9 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     const cenario = new Cenario(palco, relogio, fx);
     partida.disposicao(lugares);
     cenario.disposicao(lugares.ladoALado);
-    m = { partida, cenario };
+    const peca = new Canhao(palco, fx);
+    peca.aoMedir(medir);
+    m = { partida, cenario, canhao: peca };
 
     // No fim de partida o mar comemora (ou cobra) sem parar.
     palco.quadros.push((dt) => {
@@ -165,7 +227,6 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   }
 
   let carregando: Promise<void> | null = null;
-  const feito = Promise.resolve();
 
   return {
     carrega(progresso) {
@@ -189,7 +250,10 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     aoTocar(f) {
       tocar = f;
     },
-    limpa: () => m?.partida.limpa(),
+    limpa() {
+      m?.partida.limpa();
+      m?.canhao.limpa();
+    },
     naMao: (posto, cabe) => m?.partida.naMao(posto, cabe),
     poeNavio: (posto, opcoes) => m?.partida.poeNavio(posto, opcoes),
     tiraNavio: (navio) => m?.partida.tiraNavio(navio),
@@ -199,6 +263,7 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     marca: (mar, casa, marca) => m?.partida.marca(mar, casa, marca),
     naufragio: (mar, posto) => m?.partida.naufragio(mar, posto),
     voa: (quem, casa, ms) => m?.partida.voa(quem, casa, ms) ?? feito,
+    voaFora: (quem, ms) => m?.partida.voaFora(quem, ms) ?? feito,
     agua: (mar, casa, ms) => m?.partida.agua(mar, casa, ms) ?? feito,
     acerto: (mar, casa, posto, ms) => m?.partida.acerto(mar, casa, posto, ms) ?? feito,
     afunda: (mar, posto, casa, ms) => m?.partida.afunda(mar, posto, casa, ms) ?? feito,
@@ -214,7 +279,9 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     isca: (casa, mordida) => m?.partida.isca(casa, mordida),
     apressa() {
       relogio.apressa();
+      m?.canhao.apressa();
       if (palco.cam.parada) palco.cam.salta();
     },
+    canhao,
   };
 }

@@ -742,3 +742,86 @@ async fn sem_primeira_mensagem_fecha_em_10_s() {
     let levou = inicio.elapsed();
     assert!((9..=12).contains(&levou.as_secs()), "{levou:?}");
 }
+
+// ── Canhão ──────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn sala_comum_nao_fala_de_canhao() {
+    let porta = sobe().await;
+    let mut c = conecta(porta).await;
+    c.manda(json!({"t": "criar", "modo": "mare", "nivel": "ressaca"})).await;
+    assert_eq!(chaves(&c.ate("sala").await), ["codigo", "ficha", "modo", "nivel", "t"]);
+    c.ate("preparo").await;
+    c.manda(pronto()).await;
+    assert!(c.ate("vez").await.get("vento").is_none());
+    c.manda(json!({"t": "disparar", "giro": 0.0, "forca": 0.5})).await;
+    c.erro("fora_de_hora").await;
+}
+
+#[tokio::test]
+async fn canhao_contra_a_mare_de_ponta_a_ponta() {
+    let porta = sobe().await;
+    let mut c = conecta(porta).await;
+    c.manda(json!({"t": "criar", "modo": "mare", "nivel": "tormenta", "canhao": true})).await;
+    assert_eq!(c.ate("sala").await["canhao"], json!(true));
+    c.ate("preparo").await;
+    c.manda(pronto()).await;
+    let vez = c.ate("vez").await;
+    assert!(vez["vento"]["x"].is_number() && vez["vento"]["z"].is_number(), "{vez}");
+
+    c.manda(json!({"t": "atirar", "casa": 99})).await;
+    c.erro("fora_de_hora").await;
+    c.manda(json!({"t": "disparar", "giro": 2.0, "forca": 0.5})).await;
+    c.erro("mira_invalida").await;
+
+    let saiu = Instant::now();
+    c.manda(json!({"t": "disparar", "giro": 0.1, "forca": 0.6})).await;
+    let voo = c.ate("voo").await;
+    assert!(voo["bala"]["vel"].is_number(), "{voo}");
+    let tiro = c.ate("tiro").await;
+    assert_eq!(tiro["casa"], voo["casa"]);
+    let levou = saiu.elapsed().as_millis() as u64;
+    let ms = voo["ms"].as_u64().expect("ms");
+    assert!(levou >= ms + 150 && levou < ms + 1500, "voo de {ms} ms levou {levou}");
+
+    // A Maré responde com o canhão dela, e a vez volta com vento.
+    let voo = loop {
+        let m = c.recebe().await;
+        assert_ne!(m["t"], "erro", "{m}");
+        if m["t"] == "voo" && m["quem"] == "rival" {
+            break m;
+        }
+    };
+    assert!(voo.get("bala").is_none(), "{voo}");
+    let vez = loop {
+        let m = c.ate("vez").await;
+        if m["quem"] == "voce" {
+            break m;
+        }
+    };
+    assert!(vez["vento"].is_object());
+}
+
+#[tokio::test]
+async fn no_duelo_quem_entra_fica_sabendo_que_a_sala_e_de_canhao() {
+    let porta = sobe().await;
+    let mut a = conecta(porta).await;
+    a.manda(json!({"t": "criar", "modo": "duelo", "canhao": true})).await;
+    let s = a.ate("sala").await;
+    assert_eq!(s["canhao"], json!(true));
+    let mut b = conecta(porta).await;
+    b.manda(json!({"t": "entrar", "codigo": s["codigo"]})).await;
+    assert_eq!(b.ate("sala").await["canhao"], json!(true));
+    a.ate("preparo").await;
+    b.ate("preparo").await;
+    a.manda(pronto()).await;
+    b.manda(pronto()).await;
+    let (va, vb) = (a.ate("vez").await, b.ate("vez").await);
+    assert_eq!(va["vento"], vb["vento"]);
+    let (da_vez, outro) = if va["quem"] == "voce" { (&mut a, &mut b) } else { (&mut b, &mut a) };
+    outro.manda(json!({"t": "disparar", "giro": 0.0, "forca": 0.5})).await;
+    outro.erro("fora_de_hora").await;
+    da_vez.manda(json!({"t": "disparar", "giro": 0.0, "forca": 0.5})).await;
+    assert!(da_vez.ate("voo").await.get("bala").is_some());
+    assert!(outro.ate("voo").await.get("bala").is_none());
+}
