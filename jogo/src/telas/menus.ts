@@ -6,8 +6,25 @@ import { botao, pega } from './dom';
 
 const limpaCodigo = (bruto: string): string => bruto.replace(/[\s.·]/g, '').toUpperCase();
 
+const CHAVE_TIRO = 'mare-cega:tiro';
+const TIROS = {
+  classico: 'Toque na casa e o tiro cai nela.',
+  canhao: 'Mire do convés e dispare. O vento desvia a bala.',
+};
+type Tiro = keyof typeof TIROS;
+
+/** O tiro escolhido da última vez, se o navegador guarda. */
+function tiroGuardado(): Tiro {
+  try {
+    return localStorage.getItem(CHAVE_TIRO) === 'canhao' ? 'canhao' : 'classico';
+  } catch {
+    return 'classico';
+  }
+}
+
 export function criaMenus(pedidos: Pedidos, mostra: (tela: Tela) => void, atual: () => Tela) {
   let nivel: Nivel = 'ressaca';
+  let tiro: Tiro = 'classico';
   let link = '';
 
   botao('#zarpar').addEventListener('click', () => mostra('modo'));
@@ -30,8 +47,26 @@ export function criaMenus(pedidos: Pedidos, mostra: (tela: Tela) => void, atual:
       for (const o of niveis) o.setAttribute('aria-pressed', String(o === b));
     });
   }
-  botao('#enfrentar').addEventListener('click', () => pedidos.contraMare(nivel));
-  botao('#abrir-sala').addEventListener('click', () => pedidos.abrirSala());
+  const tiros = [...document.querySelectorAll<HTMLButtonElement>('#tiro button')];
+  const escolheTiro = (novo: Tiro) => {
+    tiro = novo;
+    for (const b of tiros) b.setAttribute('aria-pressed', String(b.dataset.tiro === novo));
+    pega('#tiro-texto').textContent = TIROS[novo];
+  };
+  for (const b of tiros) {
+    b.addEventListener('click', () => {
+      escolheTiro(b.dataset.tiro as Tiro);
+      try {
+        localStorage.setItem(CHAVE_TIRO, tiro);
+      } catch {
+        // Sem armazenamento a escolha só não fica para a próxima visita.
+      }
+    });
+  }
+  escolheTiro(tiroGuardado());
+
+  botao('#enfrentar').addEventListener('click', () => pedidos.contraMare(nivel, tiro === 'canhao'));
+  botao('#abrir-sala').addEventListener('click', () => pedidos.abrirSala(tiro === 'canhao'));
 
   const campo = pega<HTMLInputElement>('#codigo');
   const erro = pega('#codigo-erro');

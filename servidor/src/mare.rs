@@ -1,6 +1,7 @@
 //! A Maré, a adversária do jogo. Só sabe o que as mensagens dela contam.
 
-use crate::protocolo::{CartaVista, Entrada, Jogada, Nivel, Quem, Resultado, Saida, Vez};
+use crate::canhao::{centro, mira};
+use crate::protocolo::{CartaVista, Entrada, Jogada, Nivel, Quem, Resultado, Saida, Vento, Vez};
 use crate::regras::{CASAS, Carta, FROTA, Navio, Posto, sorteia_cartas, sorteia_frota};
 use crate::sorte::Sorte;
 
@@ -127,8 +128,8 @@ struct Saber {
 impl Mar {
     fn anota(&mut self, casa: u8, resultado: Resultado, posto: Option<Posto>) {
         let b = bit(casa);
-        // Casa defendida segue livre.
-        if resultado == Resultado::Defendido {
+        // Casa defendida segue livre, e a bala de canhão que se perde não conta nada de novo.
+        if matches!(resultado, Resultado::Defendido | Resultado::Repetida | Resultado::Fora) {
             return;
         }
         self.atirada |= b;
@@ -141,7 +142,7 @@ impl Mar {
                 self.afundados[indice(p.navio)] = true;
             }
             (Resultado::Acerto | Resultado::Isca | Resultado::Fundo, _) => self.acerto |= b & !self.iscas,
-            (Resultado::Nevoa | Resultado::Defendido, _) => {}
+            (Resultado::Nevoa | Resultado::Defendido | Resultado::Repetida | Resultado::Fora, _) => {}
         }
     }
 
@@ -309,14 +310,14 @@ impl Mare {
     pub fn recebe(&mut self, saida: &Saida) {
         match saida {
             Saida::Vez(v) => self.vez = Some(v.clone()),
-            &Saida::Tiro { quem: Quem::Voce, casa, resultado, posto, .. } => self.mar.anota(casa, resultado, posto),
-            &Saida::Tiro { quem: Quem::Rival, casa, resultado, .. } => {
-                if resultado == Resultado::Defendido {
-                    self.gasta(Carta::Casco);
-                } else {
-                    self.atingidas |= bit(casa);
-                }
+            &Saida::Tiro { quem: Quem::Voce, casa: Some(casa), resultado, posto, .. } => {
+                self.mar.anota(casa, resultado, posto);
             }
+            &Saida::Tiro { quem: Quem::Rival, casa: Some(casa), resultado, .. } => match resultado {
+                Resultado::Defendido => self.gasta(Carta::Casco),
+                Resultado::Repetida | Resultado::Fora => {}
+                _ => self.atingidas |= bit(casa),
+            },
             &Saida::IscaRevelada { quem: Quem::Rival, casa, .. } => self.mar.esquece_isca(casa),
             Saida::NevoaAbriu { quem: Quem::Rival, tiros, cargas, .. } => {
                 for t in tiros {
@@ -348,7 +349,7 @@ impl Mare {
         }
     }
 
-    /// A próxima jogada: `Atirar` ou `Carta`.
+    /// A próxima jogada: `Atirar` (ou `Disparar`, em sala de canhão) ou `Carta`.
     pub fn joga(&mut self) -> Entrada {
         let s = self.mar.saber();
         let nota = match self.nivel {
@@ -367,7 +368,26 @@ impl Mare {
             Nivel::Calmaria => self.a_esmo(&s),
             _ => self.mira(&nota, self.mar.livres(), s.seca),
         };
-        Entrada::Atirar { casa: casa.unwrap_or(0) }
+        let casa = casa.unwrap_or(0);
+        // Em sala de canhão a `vez` traz o vento: a Maré mira como qualquer um.
+        match self.vez.as_ref().and_then(|v| v.vento) {
+            Some(vento) => self.aponta(casa, vento),
+            None => Entrada::Atirar { casa },
+        }
+    }
+
+    /// Mira o canhão na casa. A Maré desconta o vento, mas a mão dela treme mais ou menos conforme
+    /// o nível; o espalhamento do canhão vem por cima, como para qualquer um.
+    fn aponta(&mut self, casa: u8, vento: Vento) -> Entrada {
+        let tremor = match self.nivel {
+            Nivel::Calmaria => 0.55,
+            Nivel::Ressaca => 0.42,
+            Nivel::Tormenta => 0.3,
+        };
+        let (x, z) = centro(casa);
+        let (x, z) = (x + self.sorte.sino() * tremor, z + self.sorte.sino() * tremor);
+        let (giro, forca) = mira(x, z, (vento.x.into(), vento.z.into()));
+        Entrada::Disparar { giro, forca }
     }
 
     /// Há uma bala no ar contra a Maré: usa o Casco reforçado?

@@ -26,15 +26,18 @@ export type Jogada =
   | { carta: 'arpao' | 'carga' | 'sonar' | 'isca'; casa: Casa }
   | { carta: 'farol' | 'gaivota' | 'nevoa' | 'tentaculo' | 'ressaca' };
 
+/** `canhao` abre sala de tiro de canhão: o tiro comum é mirado, com `disparar`. */
 export type Abertura =
-  | { t: 'criar'; modo: 'mare'; nivel: Nivel }
-  | { t: 'criar'; modo: 'duelo' }
+  | { t: 'criar'; modo: 'mare'; nivel: Nivel; canhao?: boolean }
+  | { t: 'criar'; modo: 'duelo'; canhao?: boolean }
   | { t: 'entrar'; codigo: string }
   | { t: 'voltar'; codigo: string; ficha: string };
 
 export type Comando =
   | { t: 'pronto'; frota: Posto[]; cartas: IdCarta[] }
   | { t: 'atirar'; casa: Casa }
+  /** Só em sala de canhão: para onde o cano aponta (radianos) e a força, de 0 a 1. */
+  | { t: 'disparar'; giro: number; forca: number }
   | ({ t: 'carta' } & Jogada)
   | { t: 'defender'; tiro: number }
   | { t: 'desistir' }
@@ -45,13 +48,28 @@ export type Entrada = Abertura | Comando;
 
 // ── Do servidor ─────────────────────────────────────────────────────
 
-export type Resultado = 'agua' | 'acerto' | 'fundo' | 'defendido' | 'nevoa' | 'isca';
+/** `repetida` e `fora` só existem no canhão: a bala caiu em casa já atirada ou fora do mar. */
+export type Resultado = 'agua' | 'acerto' | 'fundo' | 'defendido' | 'nevoa' | 'isca' | 'repetida' | 'fora';
 export type MarcaCasa = 'agua' | 'acerto' | 'fundo' | 'nevoa' | 'isca' | 'revelado';
 
 export interface Numeros {
   tiros: number;
   acertos: number;
   rodadas: number;
+}
+
+/** Casas por segundo, no mundo de quem atira: `x` cresce para a coluna J e `z` para a linha 10. */
+export interface Vento {
+  x: number;
+  z: number;
+}
+
+/** O disparo de canhão como saiu de verdade, com o vento que a bala pegou. */
+export interface Bala {
+  giro: number;
+  elev: number;
+  vel: number;
+  vento: Vento;
 }
 
 export interface Vez {
@@ -66,6 +84,8 @@ export interface Vez {
   rodada: number;
   prazo_ms: number | null;
   motivo: 'tempo' | null;
+  /** Só em sala de canhão. */
+  vento?: Vento;
 }
 
 export interface TiroNaNevoa {
@@ -93,10 +113,10 @@ export interface Retrato {
 
 export type CodigoErro =
   | 'sala_nao_existe' | 'lotado' | 'muitas_tentativas' | 'fora_de_hora'
-  | 'frota_invalida' | 'cartas_invalidas' | 'casa_invalida' | 'carta_indisponivel' | 'tarde';
+  | 'frota_invalida' | 'cartas_invalidas' | 'casa_invalida' | 'mira_invalida' | 'carta_indisponivel' | 'tarde';
 
 export type Saida =
-  | { t: 'sala'; codigo: string; ficha: string; modo: Modo; nivel: Nivel | null }
+  | { t: 'sala'; codigo: string; ficha: string; modo: Modo; nivel: Nivel | null; canhao?: boolean }
   | { t: 'rival'; estado: 'esperando' | 'presente' | 'ausente' | 'saiu'; pronto: boolean; prazo_ms: number | null }
   | { t: 'preparo'; prazo_ms: number | null }
   | { t: 'pronto' }
@@ -109,12 +129,13 @@ export type Saida =
       batalha: Retrato | null;
     }
   | ({ t: 'vez' } & Vez)
-  | { t: 'voo'; tiro: number; quem: Quem; casa: Casa; ms: number }
+  /** `casa` nula: a bala do canhão vai cair fora do mar. `bala` só vem para quem disparou o canhão. */
+  | { t: 'voo'; tiro: number; quem: Quem; casa: Casa | null; ms: number; bala?: Bala }
   | {
       t: 'tiro';
       tiro: number;
       quem: Quem;
-      casa: Casa;
+      casa: Casa | null;
       resultado: Resultado;
       navio: Navio | null;
       posto: Posto | null;

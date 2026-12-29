@@ -25,6 +25,8 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
   let telas: TelasJogo;
   let batalha: Batalha | null = null;
   let modo: Modo = 'mare';
+  /** A sala é de tiro de canhão. */
+  let canhao = false;
   /** Há sala pedida ou ocupada. */
   let emSala = false;
   let codigo = '';
@@ -168,7 +170,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
         fimChegou = false;
         fimNaTela = false;
         telas.limpaDiario();
-        batalha = new Batalha(cena, telas, (c) => rede.envia(c), modo);
+        batalha = new Batalha(cena, telas, (c) => rede.envia(c), modo, canhao);
         telas.mostra('batalha');
       }
       batalha.retrato(m.batalha, abertura);
@@ -257,6 +259,7 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
     switch (m.t) {
       case 'sala':
         modo = m.modo;
+        canhao = m.canhao === true;
         codigo = m.codigo;
         emSala = true;
         return;
@@ -303,8 +306,9 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
   }
 
   const pedidos: Pedidos = {
-    contraMare: (nivel) => abre({ t: 'criar', modo: 'mare', nivel }),
-    abrirSala: () => abre({ t: 'criar', modo: 'duelo' }),
+    // Sala comum não fala de canhão: a mensagem segue igual à de sempre.
+    contraMare: (nivel, comCanhao) => abre({ t: 'criar', modo: 'mare', nivel, ...(comCanhao ? { canhao: true } : {}) }),
+    abrirSala: (comCanhao) => abre({ t: 'criar', modo: 'duelo', ...(comCanhao ? { canhao: true } : {}) }),
     entrarSala: (cod) => abre({ t: 'entrar', codigo: cod }),
     sair() {
       larga();
@@ -315,6 +319,10 @@ export function criaMaestro(cena: Cena, rede: Rede): Maestro {
     carta: (id) => batalha?.pedeCarta(id),
     girar: () => batalha?.gira(),
     defender: () => batalha?.defende(),
+    carregarCanhao: () => batalha?.carregaCanhao(),
+    dispararCanhao: () => batalha?.disparaCanhao(),
+    cancelarCanhao: () => batalha?.cancelaCanhao(),
+    deixarCanhao: () => batalha?.deixaCanhao(),
     desistir: () => batalha?.desiste(),
     revanche() {
       if (rivalSaiu || !emSala) return telas.revanche('impossivel');

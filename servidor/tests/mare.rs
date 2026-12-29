@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use mare_cega::canhao::GIRO_MAX;
 use mare_cega::mare::Mare;
 use mare_cega::partida::{Lado, Partida};
 use mare_cega::protocolo::*;
@@ -40,7 +41,7 @@ impl Qualquer {
 
     fn recebe(&mut self, saida: &Saida) {
         match saida {
-            &Saida::Tiro { quem: Quem::Voce, casa, resultado, .. } if resultado != Resultado::Defendido => {
+            &Saida::Tiro { quem: Quem::Voce, casa: Some(casa), resultado, .. } if resultado != Resultado::Defendido => {
                 self.atiradas[casa as usize] = true;
             }
             Saida::NevoaAbriu { quem: Quem::Rival, tiros, .. } => {
@@ -98,7 +99,7 @@ fn partida(
         for (lado, saida) in std::mem::take(&mut p.saidas) {
             match &mut jogadores[lado] {
                 Jogador::Ia(mare) => {
-                    if let Saida::Voo { quem: Quem::Rival, tiro, casa, .. } = saida
+                    if let Saida::Voo { quem: Quem::Rival, tiro, casa: Some(casa), .. } = saida
                         && mare.defende(casa)
                     {
                         assert_eq!(p.defende(lado, tiro), Ok(()), "defesa recusada (semente {semente})");
@@ -266,11 +267,12 @@ fn vez(quem: Quem, rodada: u32, travadas: u8) -> Saida {
         rodada,
         prazo_ms: None,
         motivo: None,
+        vento: None,
     })
 }
 
 fn tiro(quem: Quem, casa: u8, resultado: Resultado) -> Saida {
-    Saida::Tiro { tiro: 1, quem, casa, resultado, navio: None, posto: None, ms: 0 }
+    Saida::Tiro { tiro: 1, quem, casa: Some(casa), resultado, navio: None, posto: None, ms: 0 }
 }
 
 fn casa_atirada(mare: &mut Mare) -> u8 {
@@ -354,6 +356,8 @@ fn qualquer_saida(s: &mut Sorte) -> Saida {
             Resultado::Defendido,
             Resultado::Nevoa,
             Resultado::Isca,
+            Resultado::Repetida,
+            Resultado::Fora,
         ])
         .unwrap();
     let navio = s.escolhe(&FROTA).unwrap();
@@ -366,9 +370,11 @@ fn qualquer_saida(s: &mut Sorte) -> Saida {
             v.tiros = s.ate(3) as u8;
             v.arpao = u8::from(s.chance(10));
             v.carta_jogada = s.chance(20);
+            // Às vezes a sala é de canhão, com vento de qualquer tamanho.
+            v.vento = s.chance(40).then(|| Vento { x: s.sino() as f32 * 9.0, z: s.sino() as f32 * 9.0 });
             Saida::Vez(v)
         }
-        1 => Saida::Tiro { tiro: 1, quem, casa, resultado, navio: Some(navio), posto, ms: 0 },
+        1 => Saida::Tiro { tiro: 1, quem, casa: Some(casa), resultado, navio: Some(navio), posto, ms: 0 },
         2 => Saida::IscaRevelada { quem, casa, ms: 0 },
         3 => {
             let tiros = casas.iter().map(|&casa| TiroNaNevoa { casa, resultado, navio: None, posto }).collect();
@@ -379,7 +385,7 @@ fn qualquer_saida(s: &mut Sorte) -> Saida {
         6 => Saida::Farol { quem, casa, ms: 0 },
         7 => Saida::Gaivota { quem, casas, navio, ms: 0 },
         8 => Saida::Carta { quem, carta: CartaVista::Aberta(s.escolhe(&CARTAS).unwrap()), ms: 0 },
-        _ => Saida::Voo { tiro: 1, quem, casa, ms: 0 },
+        _ => Saida::Voo { tiro: 1, quem, casa: Some(casa), ms: 0, bala: None },
     }
 }
 
@@ -396,6 +402,9 @@ fn nenhuma_sequencia_de_mensagens_derruba_a_mare() {
             if s.chance(30) {
                 match mare.joga() {
                     Entrada::Atirar { casa } => assert!((casa as usize) < CASAS),
+                    Entrada::Disparar { giro, forca } => {
+                        assert!(giro.abs() <= GIRO_MAX as f32 && (0.0..=1.0).contains(&forca), "{giro}, {forca}");
+                    }
                     Entrada::Carta(j) => {
                         assert!(j.casa.is_none_or(|c| (c as usize) < CASAS));
                         assert!(j.casas.iter().flatten().all(|&c| (c as usize) < CASAS));

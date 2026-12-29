@@ -27,11 +27,16 @@
   <symbol id="i-volta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-gira" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></symbol>
   <symbol id="i-dado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M12 12v8M4 8l8 4 8-4"/></symbol>
+  <symbol id="i-luneta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5 14 10l2 4.5-11 5.5zM14 10l5-2.5 2.5 5-5.5 2"/></symbol>
+  <symbol id="i-vento" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 40V9M14 19 24 8l10 11"/></symbol>
   <symbol id="i-elo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
 </svg>
 
 <canvas id="cena" aria-label="Mar em três dimensões"></canvas>
 <div class="vinheta" aria-hidden="true"></div>
+<div class="luneta" aria-hidden="true"></div>
+<div class="ponto-mira" aria-hidden="true"></div>
+<div class="corte" id="corte" aria-hidden="true"></div>
 <div class="alerta" aria-hidden="true"></div>
 
 <div id="carregando">
@@ -65,6 +70,13 @@
       <div class="cabeca mc-cascata">
         <p class="mc-rotulo mc-rotulo--plancton">Passo 1 de 2</p>
         <h2 class="mc-titulo">Adversário</h2>
+      </div>
+      <div class="tiro mc-cascata">
+        <fieldset class="mc-alterna" id="tiro" aria-label="Tiro">
+          <button type="button" data-tiro="classico" aria-pressed="true">Tiro clássico</button>
+          <button type="button" data-tiro="canhao" aria-pressed="false">Canhão</button>
+        </fieldset>
+        <p class="mc-texto mc-texto--menor" id="tiro-texto">Toque na casa e o tiro cai nela.</p>
       </div>
       <div class="modos mc-cascata">
         <article class="mc-carta mc-carta--medusa modo">
@@ -179,6 +191,29 @@
     <div class="rodape-acao">
       <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="desistir"><span>Desistir</span></button>
     </div>
+
+    <!-- Canhão: os controles do convés, só em sala de canhão -->
+    <div class="canhao" id="canhao" hidden>
+      <div class="cn-esq">
+        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="deixa-canhao" aria-keyshortcuts="Escape"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+        <output class="mc-selo mc-selo--lanterna" id="selo-alvo">Sem alvo</output>
+      </div>
+      <div class="cn-vento" id="vento">
+        <svg id="vento-seta" role="img" aria-label="Sem vento"><use href="#i-vento"/></svg>
+        <p aria-hidden="true"><span class="mc-numero" id="vento-nos">0</span><span class="mc-rotulo mc-rotulo--menor">nós</span></p>
+      </div>
+      <p class="cn-dica mc-rotulo" id="dica-canhao" aria-live="polite"></p>
+      <div class="cn-fogo">
+        <div class="cn-medidor" id="medidor" aria-hidden="true">
+          <i class="nivel"></i>
+          <i class="marca" id="medidor-marca" hidden></i>
+        </div>
+        <div class="cn-botoes">
+          <button type="button" class="mc-botao mc-botao--fantasma" id="luneta" aria-pressed="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-luneta"/></svg> Luneta <kbd class="mc-tecla" aria-hidden="true">L</kbd></button>
+          <button type="button" class="mc-botao mc-botao--brasa mc-botao--grande" id="fogo" aria-keyshortcuts="Space">Fogo <kbd class="mc-tecla" aria-hidden="true">espaço</kbd></button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Fim -->
@@ -216,7 +251,7 @@
     <h2 class="mc-subtitulo" id="regras-titulo">Cinco coisas e pronto</h2>
     <ol class="regras-lista">
       <li><span class="mc-numero">1</span><p>Cada lado esconde <strong>5 navios</strong> num mar de 10 × 10.</p></li>
-      <li><span class="mc-numero">2</span><p>Na sua vez, escolha uma casa do mar adversário e atire.</p></li>
+      <li><span class="mc-numero">2</span><p>Na sua vez, escolha uma casa do mar adversário e atire. No <strong>canhão</strong>, você mira do convés e o vento desvia a bala.</p></li>
       <li><span class="mc-numero">3</span><p><b class="cor-plancton">Anel de plâncton</b> é água. <b class="cor-brasa">Brasa</b> é acerto.</p></li>
       <li><span class="mc-numero">4</span><p>Leve <strong>3 cartas</strong> de poder. Cada uma vale uma vez.</p></li>
       <li><span class="mc-numero">5</span><p>Afunde os 5 antes que afundem os seus.</p></li>

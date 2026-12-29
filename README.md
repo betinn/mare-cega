@@ -5,6 +5,8 @@ Batalha naval às cegas, à noite, num mar que brilha. No navegador, no celular 
 
 Dois modos: contra **a Maré**, a adversária do jogo, em três níveis, ou **duelo** entre duas pessoas, por link.
 
+Dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em que a bala cai na casa tocada, ou o **canhão**, em que você mira do convés, em primeira pessoa, e a bala faz a curva com o vento.
+
 ## Regras
 
 - Cada lado esconde 5 navios num mar de 10 × 10: galeão (5), fragata (4), corveta (3), escuna (3) e bote (2). Navios não se encostam.
@@ -23,6 +25,7 @@ Dois modos: contra **a Maré**, a adversária do jogo, em três níveis, ou **du
 
 O servidor decide tudo: valida a frota, o turno, cada tiro e cada carta, e manda a cada lado só o que ele pode saber.
 A frota adversária nunca chega ao navegador. A Maré joga com as mesmas mensagens que um jogador receberia.
+No canhão o navegador manda só a mira e a força: o vento, a curva e a casa em que a bala cai são do servidor.
 O contrato está em [`docs/protocolo.md`](docs/protocolo.md), e os testes de `servidor/tests/` conferem, carta por carta, o que cada lado recebe e o que não recebe.
 
 ## O que tem aqui

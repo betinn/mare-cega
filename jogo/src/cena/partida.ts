@@ -381,6 +381,19 @@ export class Partida {
     });
   }
 
+  /** A bala do canhão que erra o mar: cai logo depois da borda. */
+  voaFora(quem: Quem, ms: number): Promise<void> {
+    return this.lance(ms, async (l) => {
+      const tab = this.mares[quem === 'voce' ? 'rival' : 'voce'].tab;
+      const boca = this.mares[quem].tab;
+      const de = new THREE.Vector3(boca.cx * 0.6, 1.2, boca.cz * 0.6);
+      const lado = Math.random() < 0.5 ? -1 : 1;
+      const para = new THREE.Vector3(tab.cx + lado * 6.3, 0.1, tab.cz + (Math.random() - 0.5) * 8);
+      await this.fx.tiro(l, de, (v) => v.copy(para), (ms / 1000) * 0.96, 6);
+      this.fx.respingo(para, 0.6);
+    });
+  }
+
   agua(quem: Quem, casa: Casa, ms: number): Promise<void> {
     return this.lance(ms, async (l) => {
       this.marca(quem, casa, 'agua');

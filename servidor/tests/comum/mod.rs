@@ -2,8 +2,9 @@
 
 #![allow(dead_code)]
 
+use mare_cega::canhao;
 use mare_cega::partida::{Lado, Partida};
-use mare_cega::protocolo::{Codigo, Jogada, Saida};
+use mare_cega::protocolo::{Codigo, Jogada, Nivel, Saida};
 use mare_cega::regras::{Carta, Navio, Posto};
 use mare_cega::sorte::Sorte;
 use serde_json::{Value, json};
@@ -114,6 +115,48 @@ impl Mesa {
 
     pub fn nova(mao_a: &[Carta], mao_b: &[Carta]) -> Self {
         Self::com([frota_a(), frota_a()], [mao_a, mao_b], 7, None)
+    }
+
+    /// Sala de canhão com o vento do nível. Lado A começa.
+    pub fn canhao(nivel: Nivel, mao_a: &[Carta], mao_b: &[Carta], semente: u64) -> Self {
+        let frotas = [frota_a(), frota_a()];
+        let prontos = [(frotas[0].clone(), mao_a.to_vec()), (frotas[1].clone(), mao_b.to_vec())];
+        let p = Partida::nova(prontos, A, None, Sorte::com_semente(semente)).com_canhao(nivel);
+        let mut mesa = Self::abre(p, frotas);
+        mesa.limpa();
+        mesa
+    }
+
+    pub fn dispara(&mut self, de: Lado, giro: f32, forca: f32) -> Result<(), Codigo> {
+        let r = self.p.dispara(de, giro, forca);
+        self.colhe();
+        r
+    }
+
+    /// O vento da última `vez`.
+    pub fn vento(&self, lado: Lado) -> (f64, f64) {
+        let vento = &self.ultima(lado, "vez")["vento"];
+        (vento["x"].as_f64().expect("vento.x"), vento["z"].as_f64().expect("vento.z"))
+    }
+
+    /// Mira o canhão na casa, descontando o vento, e dispara sem esperar a bala cair.
+    pub fn aponta_e_dispara(&mut self, de: Lado, casa: u8) {
+        let (x, z) = canhao::centro(casa);
+        let (giro, forca) = canhao::mira(x, z, self.vento(de));
+        self.dispara(de, giro, forca).unwrap_or_else(|e| panic!("disparar em {casa}: {e:?}"));
+    }
+
+    /// Dispara na casa e anda até a próxima vez. Devolve o `tiro` como o lado o recebeu.
+    pub fn canhonada(&mut self, de: Lado, casa: u8) -> Value {
+        self.aponta_e_dispara(de, casa);
+        self.roda();
+        self.ultima(de, "tiro")
+    }
+
+    /// Dispara para fora do mar e anda até a próxima vez.
+    pub fn bala_fora(&mut self, de: Lado) {
+        self.dispara(de, 0.74, 0.0).expect("disparar para fora");
+        self.roda();
     }
 
     pub fn colhe(&mut self) {
