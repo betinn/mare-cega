@@ -21,6 +21,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt", "net", "macros", "sync", "time"] }
 
 [dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
 tokio-tungstenite = "0.30"
 
 # Binário pequeno: otimização do programa inteiro, sem dados de depuração.

@@ -7,6 +7,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, sleep_until};
 
+use crate::arena::Arena;
 use crate::mare::Mare;
 use crate::partida::{Lado, Partida};
 use crate::protocolo::*;
@@ -14,6 +15,8 @@ use crate::regras::*;
 use crate::sorte::Sorte;
 
 pub const SALAS: usize = 200;
+/// Salas da Tempestade: cada uma faz conta 20 vezes por segundo, e o servidor é pequeno.
+pub const ARENAS: usize = 12;
 const TURNO_MS: u32 = 60_000;
 const PREPARO_MS: u32 = 300_000;
 const QUEDA_BATALHA: Duration = Duration::from_secs(60);
@@ -48,7 +51,12 @@ pub type Porta = mpsc::Sender<Pedido>;
 
 /// Todas as salas abertas.
 #[derive(Clone, Default)]
-pub struct Porto(Arc<Mutex<HashMap<String, Porta>>>);
+pub struct Porto(Arc<Mutex<HashMap<String, Berco>>>);
+
+struct Berco {
+    porta: Porta,
+    arena: bool,
+}
 
 // Sem letra ou número que se confunda: 0 O, 1 I L.
 const LETRAS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -56,7 +64,8 @@ const LETRAS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 impl Porto {
     pub fn abre(&self, modo: Modo, nivel: Option<Nivel>, canhao: bool) -> Result<Porta, Codigo> {
         let mut salas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if salas.len() >= SALAS {
+        let arena = modo == Modo::Tempestade;
+        if salas.len() >= SALAS || (arena && salas.values().filter(|b| b.arena).count() >= ARENAS) {
             return Err(Codigo::Lotado);
         }
         let mut sorte = Sorte::do_sistema();
@@ -67,24 +76,34 @@ impl Porto {
             }
         };
         let (porta, pedidos) = mpsc::channel(32);
-        salas.insert(codigo.clone(), porta.clone());
+        salas.insert(codigo.clone(), Berco { porta: porta.clone(), arena });
         let vaga = Vaga { porto: self.clone(), codigo: codigo.clone() };
         tokio::spawn(async move {
             // Dentro da tarefa, para a vaga ser devolvida até se a sala quebrar.
             let _vaga = vaga;
-            Sala::nova(codigo, modo, nivel, canhao).roda(pedidos).await;
+            if arena {
+                Arena::nova(codigo, nivel).roda(pedidos).await;
+            } else {
+                Sala::nova(codigo, modo, nivel, canhao).roda(pedidos).await;
+            }
         });
         Ok(porta)
     }
 
     pub fn acha(&self, codigo: &str) -> Option<Porta> {
         let salas = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        salas.get(&codigo.to_ascii_uppercase()).cloned()
+        salas.get(&codigo.to_ascii_uppercase()).map(|b| b.porta.clone())
     }
 
     pub fn abertas(&self) -> usize {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).len()
     }
+}
+
+/// O segredo que devolve o lugar a quem caiu.
+pub fn nova_ficha() -> String {
+    let mut sorte = Sorte::do_sistema();
+    (0..32).map(|_| char::from(b"0123456789abcdef"[sorte.ate(16)])).collect()
 }
 
 struct Vaga {
@@ -211,9 +230,7 @@ impl Sala {
             return None;
         }
         let lado = self.assentos.iter().position(Option::is_none)?;
-        let mut sorte = Sorte::do_sistema();
-        let ficha: String = (0..32).map(|_| char::from(b"0123456789abcdef"[sorte.ate(16)])).collect();
-        self.assentos[lado] = Some(Assento { ficha, fio: Some((conexao, fio)), volta_ate: None });
+        self.assentos[lado] = Some(Assento { ficha: nova_ficha(), fio: Some((conexao, fio)), volta_ate: None });
         self.apresenta(lado);
         if self.modo == Modo::Mare || lado == 1 {
             self.prepara();

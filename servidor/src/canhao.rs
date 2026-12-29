@@ -10,7 +10,7 @@ use crate::protocolo::{Bala, Nivel, Vento};
 use crate::regras::LADO;
 use crate::sorte::Sorte;
 
-const PASSO: f64 = 1.0 / 120.0;
+pub const PASSO: f64 = 1.0 / 120.0;
 /// Do eixo do canhão até a boca.
 const CANO: f64 = 1.3;
 const G: f64 = 9.8;
@@ -30,7 +30,7 @@ pub const GIRO_MAX: f64 = 0.74;
 pub const VOO_MIN_MS: u32 = 1400;
 pub const VOO_MAX_MS: u32 = 2400;
 
-fn mistura(a: f64, b: f64, k: f64) -> f64 {
+pub fn mistura(a: f64, b: f64, k: f64) -> f64 {
     a + (b - a) * k
 }
 
@@ -66,48 +66,79 @@ pub fn centro(casa: u8) -> (f64, f64) {
     (f64::from(casa % LADO) - 4.5, f64::from(casa / LADO) - 4.5)
 }
 
+/// A bala no ar, um passo de cada vez.
+#[derive(Clone, Copy, Debug)]
+pub struct Bola {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+}
+
+impl Bola {
+    /// Na boca do canhão. `giro` 0 aponta para z negativo; positivo vira à direita.
+    pub fn sai(eixo: [f64; 3], giro: f64, elev: f64, vel: f64) -> Self {
+        let ce = elev.cos();
+        let (dx, dy, dz) = (giro.sin() * ce, elev.sin(), -giro.cos() * ce);
+        let (x, y, z) = (eixo[0] + dx * CANO, eixo[1] + dy * CANO, eixo[2] + dz * CANO);
+        Self { x, y, z, vx: dx * vel, vy: dy * vel, vz: dz * vel }
+    }
+
+    /// Anda `PASSO` segundos.
+    pub fn anda(&mut self, vento: (f64, f64)) {
+        self.vx += ARRASTO * (vento.0 - self.vx) * PASSO;
+        self.vy += (-G - ARRASTO * self.vy) * PASSO;
+        self.vz += ARRASTO * (vento.1 - self.vz) * PASSO;
+        self.x += self.vx * PASSO;
+        self.y += self.vy * PASSO;
+        self.z += self.vz * PASSO;
+    }
+}
+
 /// `giro` 0 aponta para o fundo do mar rival; positivo vira à direita. `vento` em casas por segundo.
 pub fn voa(giro: f64, elev: f64, vel: f64, vento: (f64, f64)) -> Pouso {
-    let ce = elev.cos();
-    let (dx, dy, dz) = (giro.sin() * ce, elev.sin(), -giro.cos() * ce);
-    let (mut x, mut y, mut z) = (EIXO[0] + dx * CANO, EIXO[1] + dy * CANO, EIXO[2] + dz * CANO);
-    let (mut vx, mut vy, mut vz) = (dx * vel, dy * vel, dz * vel);
+    voa_de(EIXO, giro, elev, vel, vento)
+}
+
+/// O voo inteiro, de um canhão em qualquer lugar.
+pub fn voa_de(eixo: [f64; 3], giro: f64, elev: f64, vel: f64, vento: (f64, f64)) -> Pouso {
+    let mut b = Bola::sai(eixo, giro, elev, vel);
     let mut tempo = 0.0;
     for _ in 0..MAX_PASSOS {
-        vx += ARRASTO * (vento.0 - vx) * PASSO;
-        vy += (-G - ARRASTO * vy) * PASSO;
-        vz += ARRASTO * (vento.1 - vz) * PASSO;
-        let (ax, ay, az) = (x, y, z);
-        x += vx * PASSO;
-        y += vy * PASSO;
-        z += vz * PASSO;
-        if y <= 0.0 {
+        let a = b;
+        b.anda(vento);
+        if b.y <= 0.0 {
             // Ponto exato em que cruza a água.
-            let k = ay / (ay - y);
-            return Pouso { x: ax + (x - ax) * k, z: az + (z - az) * k, tempo: tempo + PASSO * k };
+            let k = a.y / (a.y - b.y);
+            return Pouso { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, tempo: tempo + PASSO * k };
         }
         tempo += PASSO;
     }
-    Pouso { x, z, tempo }
+    Pouso { x: b.x, z: b.z, tempo }
 }
 
 /// A tabela de tiro: o alcance sem vento de cada degrau de força, só no trecho em que
 /// mais força leva mais longe.
 fn regua() -> &'static [f64] {
     static TABELA: OnceLock<Vec<f64>> = OnceLock::new();
-    TABELA.get_or_init(|| {
-        let mut alcances: Vec<f64> = Vec::with_capacity(AMOSTRAS + 1);
-        for i in 0..=AMOSTRAS {
-            let (elev, vel) = carga(i as f64 / AMOSTRAS as f64);
-            let p = voa(0.0, elev, vel, (0.0, 0.0));
-            let alcance = (p.x - EIXO[0]).hypot(p.z - EIXO[2]);
-            if alcances.last().is_some_and(|&ultimo| alcance <= ultimo) {
-                break;
-            }
-            alcances.push(alcance);
+    TABELA.get_or_init(|| tabela(EIXO, carga))
+}
+
+/// O alcance de cada degrau de força, para um canhão nesta altura e com esta carga.
+pub fn tabela(eixo: [f64; 3], carga: fn(f64) -> (f64, f64)) -> Vec<f64> {
+    let mut alcances: Vec<f64> = Vec::with_capacity(AMOSTRAS + 1);
+    for i in 0..=AMOSTRAS {
+        let (elev, vel) = carga(i as f64 / AMOSTRAS as f64);
+        let p = voa_de(eixo, 0.0, elev, vel, (0.0, 0.0));
+        let alcance = (p.x - eixo[0]).hypot(p.z - eixo[2]);
+        if alcances.last().is_some_and(|&ultimo| alcance <= ultimo) {
+            break;
         }
-        alcances
-    })
+        alcances.push(alcance);
+    }
+    alcances
 }
 
 /// O menor e o maior alcance do canhão sem vento, medidos na água a partir do eixo.
@@ -118,7 +149,11 @@ pub fn alcances() -> (f64, f64) {
 
 /// Força (0 a 1) que leva a bala a esse alcance, sem vento.
 pub fn forca_para(alcance: f64) -> f64 {
-    let a = regua();
+    forca_na(regua(), alcance)
+}
+
+/// O mesmo, em qualquer tabela de tiro.
+pub fn forca_na(a: &[f64], alcance: f64) -> f64 {
     let ultimo = a.len() - 1;
     // Alcance que não é número fica no mais curto.
     let degrau = if alcance.is_nan() || alcance <= a[0] {
