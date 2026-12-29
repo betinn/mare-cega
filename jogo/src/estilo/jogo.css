@@ -1071,7 +1071,7 @@ body[data-fim="vitoria"] .fim-bloco .titulo-vivo { color: var(--plancton-200); t
   gap: var(--no-2);
   width: 100%;
 }
-.tiro .mc-alterna { width: min(100%, 420px); }
+.tiro .mc-alterna { width: min(100%, 420px); min-width: 0; margin: 0; }
 .tiro .mc-texto { margin: 0; text-align: center; }
 
 /* No convés somem os placares, as cartas e o desistir: fica o canhão. */

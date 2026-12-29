@@ -72,10 +72,10 @@
         <h2 class="mc-titulo">Adversário</h2>
       </div>
       <div class="tiro mc-cascata">
-        <div class="mc-alterna" id="tiro" role="group" aria-label="Tiro">
+        <fieldset class="mc-alterna" id="tiro" aria-label="Tiro">
           <button type="button" data-tiro="classico" aria-pressed="true">Tiro clássico</button>
           <button type="button" data-tiro="canhao" aria-pressed="false">Canhão</button>
-        </div>
+        </fieldset>
         <p class="mc-texto mc-texto--menor" id="tiro-texto">Toque na casa e o tiro cai nela.</p>
       </div>
       <div class="modos mc-cascata">
@@ -196,15 +196,15 @@
     <div class="canhao" id="canhao" hidden>
       <div class="cn-esq">
         <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="deixa-canhao" aria-keyshortcuts="Escape"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
-        <span class="mc-selo mc-selo--lanterna" id="selo-alvo" role="status">Sem alvo</span>
+        <output class="mc-selo mc-selo--lanterna" id="selo-alvo">Sem alvo</output>
       </div>
-      <div class="cn-vento" id="vento" role="img" aria-label="Vento">
-        <svg aria-hidden="true"><use href="#i-vento"/></svg>
-        <p><span class="mc-numero" id="vento-nos">0</span><span class="mc-rotulo mc-rotulo--menor">nós</span></p>
+      <div class="cn-vento" id="vento">
+        <svg id="vento-seta" role="img" aria-label="Sem vento"><use href="#i-vento"/></svg>
+        <p aria-hidden="true"><span class="mc-numero" id="vento-nos">0</span><span class="mc-rotulo mc-rotulo--menor">nós</span></p>
       </div>
       <p class="cn-dica mc-rotulo" id="dica-canhao" aria-live="polite"></p>
       <div class="cn-fogo">
-        <div class="cn-medidor" id="medidor" role="img" aria-label="Força do tiro">
+        <div class="cn-medidor" id="medidor" aria-hidden="true">
           <i class="nivel"></i>
           <i class="marca" id="medidor-marca" hidden></i>
         </div>

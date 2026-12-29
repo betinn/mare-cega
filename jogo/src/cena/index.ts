@@ -115,7 +115,9 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     visa: (casa) => m?.canhao.visa(casa),
     vento: (v) => m?.canhao.vento(v),
     arma: (sim) => m?.canhao.arma(sim),
-    carrega: () => void m?.canhao.carrega(),
+    carrega: () => {
+      m?.canhao.carrega();
+    },
     cancela: () => m?.canhao.cancela(),
     solta: () => m?.canhao.solta() ?? null,
     voa: (bala, ms) => m?.canhao.voa(bala, ms) ?? feito,
@@ -150,7 +152,10 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   function ponteiroEm(ev: PointerEvent): Ponteiro | null {
     if (!m || (tela !== 'posicionar' && tela !== 'batalha')) return null;
     if (!palco.pontoNoMar(ev.clientX, ev.clientY, ponto)) return null;
-    const mares: Quem[] = noCanhao ? ['rival'] : tela === 'batalha' ? ['voce', 'rival'] : ['voce'];
+    // Do convés só se vê o mar rival; no preparo, só o seu.
+    let mares: Quem[] = ['voce', 'rival'];
+    if (noCanhao) mares = ['rival'];
+    else if (tela === 'posicionar') mares = ['voce'];
     for (const mar of mares) {
       const casa = m.partida.casaEm(ponto.x, ponto.z, mar);
       if (casa !== null) return { mar, casa };

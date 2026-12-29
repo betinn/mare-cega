@@ -15,6 +15,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
   const medidor = pega('#medidor');
   const marca = pega('#medidor-marca');
   const vento = pega('#vento');
+  const seta = pega('#vento-seta');
   const nos = pega('#vento-nos');
   const corte = pega('#corte');
 
@@ -25,7 +26,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
 
   function corta(): void {
     corte.classList.remove('passa');
-    void corte.offsetWidth; // reinicia a animação
+    corte.getBoundingClientRect(); // medir obriga o navegador a reiniciar a animação
     corte.classList.add('passa');
   }
 
@@ -39,7 +40,7 @@ export function criaCanhao(cena: Cena, pedidos: Pedidos) {
     if (m.marca !== null) medidor.style.setProperty('--onde', m.marca.toFixed(3));
     vento.style.setProperty('--rumo', `${m.rumo}deg`);
     vento.classList.toggle('calmo', m.nos === 0);
-    vento.setAttribute('aria-label', m.nos ? `Vento de ${m.nos} nós` : 'Sem vento');
+    seta.setAttribute('aria-label', m.nos ? `Vento de ${m.nos} nós` : 'Sem vento');
     nos.textContent = String(m.nos);
     document.body.dataset.fogo = m.fase;
     document.body.dataset.luneta = m.luneta ? '1' : '0';

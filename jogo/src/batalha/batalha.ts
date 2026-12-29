@@ -20,6 +20,23 @@ const ANTES_DO_FIM_MS = 1300;
 
 const marDe = (atirador: Quem): Quem => (atirador === 'voce' ? 'rival' : 'voce');
 
+/** A casa e, se a bala do canhão caiu noutra, a que se mirava. */
+const junta = (coord: string, mirava: string): string => (mirava ? `${coord} · ${mirava}` : coord);
+
+/** O que todo resultado de tiro leva para virar texto e animação. */
+interface Queda {
+  mar: Quem;
+  meu: boolean;
+  /** Quem atirou, por extenso. */
+  quem: string;
+  classe: '' | 'mare';
+  /** "mirava X", quando a bala do canhão caiu noutra casa que não a visada. */
+  mirava: string;
+  avisa: Telas['aviso'];
+  p: Passo;
+  ms: number;
+}
+
 export class Batalha {
   private fila = new Fila(() => this.atualiza());
   private mares: Record<Quem, Mar> = { voce: new Mar(), rival: new Mar() };
@@ -48,7 +65,7 @@ export class Batalha {
   private cargas = new Map<Casa, Casa[]>();
   private defesa: { tiro: number; relogio: number } | null = null;
   /** Sala de canhão: o tiro comum é mirado do convés. */
-  private canhao: boolean;
+  private readonly canhao: boolean;
   /** No convés, ao canhão. */
   private noCanhao = false;
   /** Casa visada pelo canhão. */
@@ -58,9 +75,9 @@ export class Batalha {
   /** Já disparou o canhão nesta partida: as dicas de primeira vez somem. */
   private disparei = false;
 
-  private cena: Cena;
-  private telas: Telas;
-  private envia: (c: Comando) => void;
+  private readonly cena: Cena;
+  private readonly telas: Telas;
+  private readonly envia: (c: Comando) => void;
   private rival: Rival;
 
   constructor(cena: Cena, telas: Telas, envia: (c: Comando) => void, modo: Modo, canhao = false) {
@@ -466,40 +483,60 @@ export class Batalha {
     p: Passo,
     ms: number,
   ): Promise<void> {
-    const mar = marDe(atirador);
     const meu = atirador === 'voce';
-    const { Nome } = this.rival;
-    const quem = meu ? 'Você' : Nome;
-    const classe = meu ? '' : 'mare';
-    const avisa: Telas['aviso'] = (texto, opcoes) => {
-      if (p.vivo()) this.telas.aviso(texto, opcoes);
+    const l: Queda = {
+      mar: marDe(atirador),
+      meu,
+      quem: meu ? 'Você' : this.rival.Nome,
+      classe: meu ? '' : 'mare',
+      mirava: meu ? this.mirava(r.casa) : '',
+      avisa: (texto, opcoes) => {
+        if (p.vivo()) this.telas.aviso(texto, opcoes);
+      },
+      p,
+      ms,
     };
-    // Do convés, a bala pode cair noutra casa que não a visada.
-    const mirava = meu && this.noCanhao && this.visada !== null && this.visada !== r.casa ? `mirava ${coordenada(this.visada)}` : '';
+    if (r.casa === null || r.resultado === 'fora') return this.perdida(l, null);
+    if (r.resultado === 'repetida') return this.perdida(l, r.casa);
+    return this.caiu(l, r, r.casa);
+  }
 
-    if (r.casa === null || r.resultado === 'fora') {
-      this.telas.anota('·', `${quem} atirou fora do mar.`, classe);
-      if (meu) avisa('Fora do mar', { cor: 'lanterna', sub: mirava });
-      return p.espera(ms);
+  /** Do convés, a bala pode cair noutra casa que não a visada. */
+  private mirava(casa: Casa | null): string {
+    if (!this.noCanhao || this.visada === null || this.visada === casa) return '';
+    return `mirava ${coordenada(this.visada)}`;
+  }
+
+  /** Bala de canhão que se perdeu: fora do mar (sem casa) ou em casa já batida. */
+  private perdida(l: Queda, casa: Casa | null): Promise<void> {
+    if (casa === null) {
+      this.telas.anota('·', `${l.quem} atirou fora do mar.`, l.classe);
+      if (l.meu) l.avisa('Fora do mar', { cor: 'lanterna', sub: l.mirava });
+    } else {
+      const coord = coordenada(casa);
+      this.telas.anota(coord, `${l.quem} atirou em casa já batida.`, l.classe);
+      if (l.meu) l.avisa('Casa já batida', { cor: 'lanterna', sub: junta(coord, l.mirava) });
     }
-    const { casa } = r;
+    return l.p.espera(l.ms);
+  }
+
+  /** A bala caiu numa casa que valia. */
+  private caiu(l: Queda, r: Pick<Msg<'tiro'>, 'resultado' | 'navio' | 'posto'>, casa: Casa): Promise<void> {
+    const { mar, meu, avisa, p, ms } = l;
+    const { Nome } = this.rival;
     const coord = coordenada(casa);
-    const sub = mirava ? `${coord} · ${mirava}` : coord;
+    const sub = junta(coord, l.mirava);
 
     switch (r.resultado) {
-      case 'repetida':
-        this.telas.anota(coord, `${quem} atirou em casa já batida.`, classe);
-        if (meu) avisa('Casa já batida', { cor: 'lanterna', sub });
-        return p.espera(ms);
       case 'defendido':
         this.marca(mar, casa, 'defendido');
-        this.telas.anota(coord, meu ? `${Nome} defendeu o tiro.` : 'Você defendeu o tiro.', classe);
+        this.telas.anota(coord, meu ? `${Nome} defendeu o tiro.` : 'Você defendeu o tiro.', l.classe);
         avisa('Defendido', { cor: 'lanterna', sub: meu ? `Casco reforçado · ${coord}` : 'Casco reforçado' });
         this.placar();
         return p.toca((t) => this.cena.defendido(mar, casa, t), ms);
       case 'agua':
         this.marca(mar, casa, 'agua');
-        this.telas.anota(coord, `${quem} atirou na água.`, classe);
+        this.telas.anota(coord, `${l.quem} atirou na água.`, l.classe);
         if (meu && this.noCanhao) avisa('Água', { cor: 'plancton', sub });
         return p.toca((t) => this.cena.agua(mar, casa, t), ms);
       case 'nevoa':
@@ -513,39 +550,52 @@ export class Batalha {
         this.telas.anota(coord, `${Nome} mordeu a isca.`, 'mare');
         avisa('Mordeu a isca', { cor: 'plancton', sub: coord });
         return p.espera(ms);
-      case 'acerto': {
-        this.marca(mar, casa, 'acerto');
-        const posto = meu ? null : (this.frota.find((f) => f.navio === r.navio) ?? null);
-        if (meu) {
-          this.telas.anota(coord, 'Você acertou alguma coisa.', 'acerto');
-          avisa('Acertou', { cor: 'lanterna', sub });
-        } else if (r.navio) {
-          const n = navio(r.navio);
-          this.telas.anota(coord, `${Nome} acertou ${n.seu}.`, 'mare');
-          avisa(`${n.nome} atingid${n.o}`, { cor: 'brasa', sub: coord });
-        }
-        this.placar();
-        return p.toca((t) => this.cena.acerto(mar, casa, posto, t), ms);
-      }
-      case 'fundo': {
-        const posto = r.posto!;
-        const n = navio(posto.navio);
-        if (!this.fundos[mar].some((f) => f.navio === posto.navio)) this.fundos[mar].push(posto);
-        for (const c of casasDe(posto)) this.marca(mar, c, 'fundo');
-        if (meu) {
-          this.aguaEmVolta(posto);
-          this.telas.anota(coord, `${n.nome} adversári${n.o} ao fundo.`, 'acerto');
-          avisa(`${n.nome} ao fundo`, { cor: 'plancton', sub: 'Você afundou' });
-        } else {
-          this.telas.anota(coord, `${Nome} afundou ${n.seu}.`, 'mare');
-          avisa(`Perdemos ${n.o} ${n.nome}`, { cor: 'brasa', sub: `${Nome} afundou` });
-        }
-        this.placar();
-        if (p.vivo()) return p.toca((t) => this.cena.afunda(mar, posto, casa, t), ms);
-        this.cena.naufragio(mar, posto);
-        return Promise.resolve();
-      }
+      case 'acerto':
+        return this.acertou(l, r.navio, casa, sub);
+      case 'fundo':
+        return this.afundou(l, r.posto!, casa);
+      default:
+        return p.espera(ms);
     }
+  }
+
+  private acertou(l: Queda, atingido: Msg<'tiro'>['navio'], casa: Casa, sub: string): Promise<void> {
+    const { mar, meu, avisa, p, ms } = l;
+    const { Nome } = this.rival;
+    const coord = coordenada(casa);
+    this.marca(mar, casa, 'acerto');
+    const posto = meu ? null : (this.frota.find((f) => f.navio === atingido) ?? null);
+    if (meu) {
+      this.telas.anota(coord, 'Você acertou alguma coisa.', 'acerto');
+      avisa('Acertou', { cor: 'lanterna', sub });
+    } else if (atingido) {
+      const n = navio(atingido);
+      this.telas.anota(coord, `${Nome} acertou ${n.seu}.`, 'mare');
+      avisa(`${n.nome} atingid${n.o}`, { cor: 'brasa', sub: coord });
+    }
+    this.placar();
+    return p.toca((t) => this.cena.acerto(mar, casa, posto, t), ms);
+  }
+
+  private afundou(l: Queda, posto: NonNullable<Msg<'tiro'>['posto']>, casa: Casa): Promise<void> {
+    const { mar, meu, avisa, p, ms } = l;
+    const { Nome } = this.rival;
+    const coord = coordenada(casa);
+    const n = navio(posto.navio);
+    if (!this.fundos[mar].some((f) => f.navio === posto.navio)) this.fundos[mar].push(posto);
+    for (const c of casasDe(posto)) this.marca(mar, c, 'fundo');
+    if (meu) {
+      this.aguaEmVolta(posto);
+      this.telas.anota(coord, `${n.nome} adversári${n.o} ao fundo.`, 'acerto');
+      avisa(`${n.nome} ao fundo`, { cor: 'plancton', sub: 'Você afundou' });
+    } else {
+      this.telas.anota(coord, `${Nome} afundou ${n.seu}.`, 'mare');
+      avisa(`Perdemos ${n.o} ${n.nome}`, { cor: 'brasa', sub: `${Nome} afundou` });
+    }
+    this.placar();
+    if (p.vivo()) return p.toca((t) => this.cena.afunda(mar, posto, casa, t), ms);
+    this.cena.naufragio(mar, posto);
+    return Promise.resolve();
   }
 
   private async jogada(m: Msg<'carta'>, p: Passo): Promise<void> {
