@@ -62,10 +62,13 @@ export class Canhao {
   private sentido = 1;
   private comLuneta = false;
   private lunetaPresa = false;
-  /** Para onde a mira vai sozinha depois de escolher uma casa. */
+  /** Para onde o canhão vira sozinho, quando o tiro é de carta. */
   private guia: { giro: number; inclina: number } | null = null;
-  private alvo: Casa | null = null;
   private ar: Vento = CALMO;
+  /** A bala do rival, enquanto vem pela frente: o olhar sobe com ela. */
+  private readonly vindo = new THREE.Vector3();
+  private vindoAte = 0;
+  private espia = 0;
   private emVoo: { voo: Voo; t: number; dur: number; fim: () => void } | null = null;
   private readonly apertadas = new Set<string>();
   private readonly dedos = new Map<number, { x: number; y: number; andou: number }>();
@@ -113,19 +116,21 @@ export class Canhao {
     this.apertadas.clear();
     this.guia = null;
     this.segue = 0;
+    this.espia = 0;
+    this.vindoAte = 0;
+    this.giro = 0;
+    this.inclina = inclinaDe(distancia(MAR));
     this.alcance = this.regua.min;
     this.fov = this.fovBase();
     this.guias.previa(null);
     this.guias.cairia(null);
     this.guias.linha(null);
-    if (!sim) this.visa(null);
     this.mede();
   }
 
   /** Partida nova: some o rastro dos tiros da anterior. */
   limpa(): void {
     this.guias.limpa();
-    this.alvo = null;
   }
 
   aoMedir(f: (m: MedidaCanhao) => void): void {
@@ -134,20 +139,27 @@ export class Canhao {
 
   // ── Mira ──────────────────────────────────────────────────────────
 
-  /** O canhão vira para a casa, como se não houvesse vento. O vento é com quem atira. */
-  visa(casa: Casa | null, jaLa = false): void {
-    this.alvo = casa;
-    this.guias.visa(casa === null ? null : centro(casa));
-    if (casa === null) return;
+  /** Tiro de carta, que é certeiro: o canhão vira para a casa e dá o clarão. Devolve a boca do cano. */
+  atira(casa: Casa): THREE.Vector3 {
     const c = centro(casa);
     this.guia = {
       giro: aperta(Math.atan2(c.x - EIXO.x, EIXO.z - c.z), -GIRO_MAX, GIRO_MAX),
       inclina: aperta(inclinaDe(distancia(c)), this.inclinaMin, this.inclinaMax),
     };
-    if (!jaLa) return;
-    this.giro = this.guia.giro;
-    this.inclina = this.guia.inclina;
-    this.guia = null;
+    const boca = this.conves.boca(new THREE.Vector3());
+    this.direcao.set(c.x - boca.x, 3, c.z - boca.z).normalize();
+    this.conves.dispara();
+    this.guias.disparo(boca, this.direcao, this.ar);
+    this.fx.luzRapida(boca, PALETA.lanterna, 60, 0.35);
+    this.palco.cam.treme(0.16);
+    return boca;
+  }
+
+  /** A bala do rival vem vindo: enquanto ela está à frente, o olhar sobe com ela. */
+  acompanha(p: THREE.Vector3): void {
+    if (!this.ativo || p.z > this.olho.z - 1.5) return;
+    this.vindo.copy(p);
+    this.vindoAte = 0.12;
   }
 
   vento(v: Vento): void {
@@ -178,7 +190,8 @@ export class Canhao {
   private gira(dx: number, dy: number): void {
     this.guia = null;
     this.giro = aperta(this.giro + dx, -GIRO_MAX, GIRO_MAX);
-    this.inclina = aperta(this.inclina + dy, this.inclinaMin, this.inclinaMax);
+    // Com a força enchendo, quem sobe e desce o olhar é ela.
+    if (this.fase !== 'carregando') this.inclina = aperta(this.inclina + dy, this.inclinaMin, this.inclinaMax);
   }
 
   // ── Força e disparo ───────────────────────────────────────────────
@@ -327,6 +340,9 @@ export class Canhao {
       this.alcance += this.sentido * VEL_CARGA * dt;
       if (this.alcance >= max || this.alcance <= min) this.sentido = -this.sentido;
       this.alcance = aperta(this.alcance, min, max);
+      // A força mexe o ângulo: o cano sobe e o olhar vai junto, atrás de onde a bala cairia.
+      const la = aperta(inclinaDe(this.alcance), this.inclinaMin, this.inclinaMax);
+      this.inclina += (la - this.inclina) * (1 - Math.exp(-dt * 12));
     }
 
     this.conves.atualiza(dt, t, this.ar);
@@ -385,6 +401,9 @@ export class Canhao {
     const voando = this.fase === 'voando';
     this.segue += ((voando ? 1 : 0) - this.segue) * (1 - Math.exp(-dt * 5));
     this.olhar.lerp(this.naBala, this.segue * 0.85);
+    this.vindoAte = Math.max(0, this.vindoAte - dt);
+    this.espia += ((this.vindoAte > 0 ? 1 : 0) - this.espia) * (1 - Math.exp(-dt * 6));
+    if (this.espia > 0.002) this.olhar.lerp(this.vindo, this.espia * 0.8);
     this.palco.cam.fixa(this.olho, this.olhar);
     this.palco.cam.salta();
 
@@ -397,13 +416,11 @@ export class Canhao {
   private mede(): void {
     const { regua, giro, ar } = this;
     const faixa = regua.max - regua.min;
-    const onde = this.alvo === null ? -1 : (distancia(centro(this.alvo)) - regua.min) / faixa;
     // Seta do vento em relação a para onde o canhão aponta: para cima é vento de popa.
     const frente = ar.x * Math.sin(giro) - ar.z * Math.cos(giro);
     const lado = ar.x * Math.cos(giro) + ar.z * Math.sin(giro);
     this.medir({
       nivel: this.fase === 'carregando' ? (this.alcance - regua.min) / faixa : 0,
-      marca: onde < 0 || onde > 1 ? null : onde,
       rumo: Math.round(graus(Math.atan2(lado, frente))),
       nos: Math.round(Math.hypot(ar.x, ar.z) * NOS),
       fase: this.fase,

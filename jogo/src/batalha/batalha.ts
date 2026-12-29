@@ -1,6 +1,7 @@
 // Uma batalha: as mensagens do servidor viram marcas, textos e animações; os toques viram comandos.
-// Em sala de canhão o tiro comum sai do convés: tocar numa casa leva ao canhão, virado para ela.
-import type { Cena, CartaNaMao, LinhaFrota, Ponteiro, Telas } from '../contratos';
+// Em sala de canhão a batalha inteira se vê do convés: o tiro comum é mirado e disparado dali,
+// a bala do rival vem pela frente e o seu mar aparece no mini mapa.
+import type { CasaMini, Cena, CartaNaMao, LinhaFrota, Ponteiro, Telas } from '../contratos';
 import { FROTA, carta, coordenada } from '../dados';
 import type { Casa, CodigoErro, Comando, MarcaCasa, Modo, Posto, Quem, Retrato, Saida, Vez } from '../protocolo';
 import { Fila, type Passo } from './fila';
@@ -20,9 +21,6 @@ const ANTES_DO_FIM_MS = 1300;
 
 const marDe = (atirador: Quem): Quem => (atirador === 'voce' ? 'rival' : 'voce');
 
-/** A casa e, se a bala do canhão caiu noutra, a que se mirava. */
-const junta = (coord: string, mirava: string): string => (mirava ? `${coord} · ${mirava}` : coord);
-
 /** O que todo resultado de tiro leva para virar texto e animação. */
 interface Queda {
   mar: Quem;
@@ -30,8 +28,6 @@ interface Queda {
   /** Quem atirou, por extenso. */
   quem: string;
   classe: '' | 'mare';
-  /** "mirava X", quando a bala do canhão caiu noutra casa que não a visada. */
-  mirava: string;
   avisa: Telas['aviso'];
   p: Passo;
   ms: number;
@@ -64,15 +60,15 @@ export class Batalha {
   /** Cargas cuja leitura ficou presa na névoa: centro e braços. */
   private cargas = new Map<Casa, Casa[]>();
   private defesa: { tiro: number; relogio: number } | null = null;
-  /** Sala de canhão: o tiro comum é mirado do convés. */
+  /** Sala de canhão: a batalha se vê do convés e o tiro comum é mirado dali. */
   private readonly canhao: boolean;
-  /** No convés, ao canhão. */
+  /** No convés, ao canhão. Em sala de canhão, a batalha inteira. */
   private noCanhao = false;
-  /** Casa visada pelo canhão. */
-  private alvo: Casa | null = null;
-  /** Casa visada no último disparo, para dizer por quanto errou. */
-  private visada: Casa | null = null;
-  /** Já disparou o canhão nesta partida: as dicas de primeira vez somem. */
+  /** Casa do seu mar onde a bala do rival vai cair, enquanto ela voa. */
+  private vindo: Casa | null = null;
+  /** Onde está o barril da isca, no seu mar. */
+  private iscaEm: Casa | null = null;
+  /** Já disparou o canhão nesta partida: a dica de primeira vez some. */
   private disparei = false;
 
   private readonly cena: Cena;
@@ -94,7 +90,7 @@ export class Batalha {
   /** Reconstrói tudo sem animação: na abertura da batalha e ao voltar. */
   retrato(r: Retrato, abertura: boolean): void {
     this.fila.zera();
-    this.deixaCanhao();
+    this.cena.canhao.cancela();
     // Na abertura os navios do preparo já estão no mar; na volta, tudo é refeito.
     if (!abertura) {
       this.cena.limpa();
@@ -133,7 +129,9 @@ export class Batalha {
       else if (p.cascos === null) this.cargas.set(p.casa, p.casas);
       else this.pista(p.casas, p.cascos ? 'talvez' : 'vazio');
     }
-    this.cena.isca(r.isca?.casa ?? null, r.isca?.mordida);
+    this.iscaEm = r.isca?.casa ?? null;
+    this.vindo = null;
+    this.cena.isca(this.iscaEm, r.isca?.mordida);
 
     this.cartas = r.cartas.map((c) => ({ id: c.carta, usada: c.usada }));
     this.gastas = new Set(r.cartas.filter((c) => c.usada).map((c) => c.carta));
@@ -149,6 +147,11 @@ export class Batalha {
       const meu = r.vez?.quem !== 'rival';
       this.telas.anota('—', `Frotas escondidas. O primeiro tiro é ${meu ? 'seu' : this.rival.de}.`);
       this.telas.aviso('À batalha', { cor: 'lanterna', sub: `Você contra ${this.rival.nome}` });
+    }
+    // Em sala de canhão não há vista de cima: a batalha começa e termina no convés.
+    if (this.canhao && !this.noCanhao) {
+      this.noCanhao = true;
+      this.cena.canhao.entra();
     }
     if (r.vez) this.aplicaVez(r.vez, performance.now());
     else this.atualiza();
@@ -179,7 +182,7 @@ export class Batalha {
         const { quem, casa, bala } = m;
         this.fila.poe(m.ms, (p) =>
           p.toca((ms) => {
-            // A sua bala de canhão, vista do convés. O resto se vê de cima.
+            // A sua bala de canhão segue a física. As de carta e as do rival, a cena sabe mostrar do convés.
             if (bala && this.noCanhao) return this.cena.canhao.voa(bala, ms);
             return casa === null ? this.cena.voaFora(quem, ms) : this.cena.voa(quem, casa, ms);
           }),
@@ -193,7 +196,9 @@ export class Batalha {
         break;
       case 'isca':
         // Sem tempo próprio: o barril cai junto com a carta.
+        this.iscaEm = m.casa;
         this.cena.isca(m.casa);
+        this.conves();
         this.telas.aviso('Isca na água', { cor: 'plancton', sub: coordenada(m.casa) });
         break;
       case 'carta':
@@ -234,7 +239,7 @@ export class Batalha {
     this.fila.poe(0, async (p) => {
       if (motivo === 'frota') await p.espera(ANTES_DO_FIM_MS);
       if (p.velho()) return;
-      this.deixaCanhao();
+      this.saiDoConves();
       depois();
     });
   }
@@ -255,7 +260,7 @@ export class Batalha {
   larga(): void {
     this.acabou = true;
     this.fila.zera();
-    this.deixaCanhao();
+    this.saiDoConves();
     this.cena.apressa();
     this.cena.semRealce();
     this.escondeDefesa();
@@ -283,7 +288,7 @@ export class Batalha {
   }
 
   pedeCarta(id: CartaNaMao['id']): void {
-    if (!this.livre || this.noCanhao) return;
+    if (!this.livre) return;
     if (!this.cartas.some((c) => c.id === id && !c.usada)) return;
     if (this.vez!.suas_travadas > 0) return this.diz('Cartas travadas pelo tentáculo.');
     const dados = carta(id);
@@ -307,40 +312,22 @@ export class Batalha {
 
   toca(p: Ponteiro, toque: boolean): void {
     if (!this.livre) return;
-    if (this.noCanhao) {
-      // No convés, tocar numa casa vira o canhão para ela; tocar de novo solta.
-      if (p.mar !== 'rival' || this.mares.rival.atirada(p.casa)) return;
-      this.alvo = p.casa === this.alvo ? null : p.casa;
-      this.cena.canhao.visa(this.alvo);
-      return this.atualiza();
-    }
+    // Em sala de canhão o tiro comum é do canhão: tocar numa casa só serve às cartas.
+    if (this.canhao && !this.mira.escolhida) return;
     const escolha = this.mira.toca(p, toque);
-    if (escolha?.t === 'atirar') {
-      if (this.canhao) this.vaiAoCanhao(escolha.casa);
-      else this.manda({ t: 'atirar', casa: escolha.casa });
-    } else if (escolha?.t === 'carta') this.manda({ t: 'carta', ...escolha.jogada });
+    if (escolha?.t === 'atirar') this.manda({ t: 'atirar', casa: escolha.casa });
+    else if (escolha?.t === 'carta') this.manda({ t: 'carta', ...escolha.jogada });
     else if (escolha) this.atualiza();
   }
 
   // ── Canhão ────────────────────────────────────────────────────────
 
-  private vaiAoCanhao(casa: Casa): void {
-    this.noCanhao = true;
-    this.alvo = casa;
-    this.mira.aponta(null);
-    this.cena.canhao.entra(casa);
-    if (this.vez?.vento) this.cena.canhao.vento(this.vez.vento);
-    this.atualiza();
-  }
-
-  /** Volta do convés para a vista dos dois mares. */
-  deixaCanhao(): void {
+  /** Fim da batalha: a vista volta aos dois mares. */
+  private saiDoConves(): void {
     if (!this.noCanhao) return;
     this.noCanhao = false;
-    this.alvo = null;
     this.cena.canhao.sai();
     this.telas.canhao(null);
-    this.atualiza();
   }
 
   carregaCanhao(): void {
@@ -356,7 +343,6 @@ export class Batalha {
     if (!this.livre) return this.cena.canhao.cancela();
     const disparo = this.cena.canhao.solta();
     if (!disparo) return;
-    this.visada = this.alvo;
     this.disparei = true;
     this.manda({ t: 'disparar', ...disparo });
   }
@@ -380,8 +366,6 @@ export class Batalha {
   private diz(texto: string): void {
     this.nota = texto;
     this.telas.dica(texto);
-    // No convés a dica é outra, a do canhão.
-    if (this.noCanhao) this.atualiza();
   }
 
   private manda(c: Comando): void {
@@ -401,20 +385,31 @@ export class Batalha {
       liberada: livre && !this.vez!.carta_jogada,
       escolhida: this.mira.escolhida,
     });
-    const primeira = this.canhao && livre && !this.disparei;
-    this.telas.dica(this.mira.dica() || this.nota || (primeira ? 'Toque numa casa para ir ao canhão.' : ''));
+    const primeira = this.noCanhao && livre && !this.disparei;
+    this.telas.dica(this.mira.dica() || this.nota || (primeira ? 'Arraste para mirar. Segure Fogo e solte para atirar.' : ''));
     this.realces(livre);
     if (!this.noCanhao) return;
     this.cena.canhao.arma(livre);
-    let dica = this.nota;
-    if (primeira) dica = this.alvo === null ? 'Toque numa casa ou arraste para mirar.' : 'Segure Fogo e solte quando a mira chegar na casa.';
-    this.telas.canhao({ alvo: this.alvo === null ? '' : coordenada(this.alvo), armado: livre, dica });
+    this.conves();
   }
 
-  /** Realce da mira e, no convés, da casa visada. */
+  /** O que a tela do convés mostra: o canhão livre ou não e o seu mar, no mini mapa. */
+  private conves(): void {
+    if (!this.noCanhao) return;
+    const mar: CasaMini[] = new Array<CasaMini>(100).fill('nada');
+    for (const posto of this.frota) for (const casa of casasDe(posto)) mar[casa] = 'navio';
+    if (this.iscaEm !== null) mar[this.iscaEm] = 'barril';
+    for (let casa = 0; casa < 100; casa++) {
+      const marca = this.mares.voce.em(casa);
+      if (marca !== 'nada') mar[casa] = marca;
+    }
+    const livre = this.livre;
+    this.telas.canhao({ armado: livre, mar, vindo: this.vindo, escolhe: livre && this.mira.escolhida === 'isca' });
+  }
+
+  /** Realce da mira. Em sala de canhão só as cartas realçam casa: o tiro comum não tem casa marcada. */
   private realces(livre: boolean): void {
-    this.mira.desenha(livre);
-    if (this.noCanhao && this.alvo !== null) this.cena.realca('rival', [this.alvo], 'alvo');
+    this.mira.desenha(livre && (!this.canhao || this.mira.escolhida !== null));
   }
 
   private aplicaVez(v: Vez, chegou: number, atual = true): void {
@@ -429,9 +424,8 @@ export class Batalha {
     this.atirei = false;
     this.telas.prazo(v.prazo_ms === null ? null : Math.max(0, v.prazo_ms - (performance.now() - chegou)));
     if (v.motivo === 'tempo') this.telas.aviso('Tempo esgotado', { cor: 'medusa' });
-    // O convés é só para a sua vez. Entre um tiro e outro o vento muda.
-    if (v.quem !== 'voce') this.deixaCanhao();
-    else if (this.noCanhao && v.vento) this.cena.canhao.vento(v.vento);
+    // Entre um tiro e outro o vento muda.
+    if (this.noCanhao && v.vento) this.cena.canhao.vento(v.vento);
     if (v.quem !== 'voce' || v.suas_travadas > 0 || v.carta_jogada) this.mira.escolhe(null);
     if (antes > 0 && v.suas_travadas === 0) this.nota = 'Cartas livres de novo.';
     // Chamado de dentro da fila, ela ainda conta como ocupada: libera quando esvaziar.
@@ -443,8 +437,11 @@ export class Batalha {
   private vemBala(m: Msg<'voo'>): void {
     // A janela de defesa vem primeiro: o que estiver atrasado passa direto.
     if (this.fila.ocupada) this.apressa();
-    this.deixaCanhao();
+    this.cena.canhao.cancela();
     this.escondeDefesa();
+    // No mini mapa, a casa onde ela vai cair pisca enquanto a bala voa.
+    this.vindo = m.casa;
+    this.conves();
     // Bala que vai se perder (fora do mar ou em casa já batida) não se defende.
     if (m.casa === null || this.mares.voce.atirada(m.casa)) return;
     const tem = this.cartas.some((c) => c.id === 'casco') && !this.gastas.has('casco');
@@ -468,12 +465,9 @@ export class Batalha {
     } else if (m.resultado === 'defendido') {
       this.usa('casco');
     }
+    if (m.quem === 'rival') this.vindo = null;
     await this.resolve(m.quem, m, p, p.ms);
-    // A casa visada foi resolvida: o canhão fica sem alvo. Se a bala caiu noutra, ele segue nela.
-    if (this.alvo !== null && this.mares.rival.atirada(this.alvo)) {
-      this.alvo = null;
-      this.cena.canhao.visa(null);
-    }
+    this.conves();
   }
 
   /** O resultado de um tiro: marca, texto e animação. `atirador` é quem atirou. */
@@ -489,7 +483,6 @@ export class Batalha {
       meu,
       quem: meu ? 'Você' : this.rival.Nome,
       classe: meu ? '' : 'mare',
-      mirava: meu ? this.mirava(r.casa) : '',
       avisa: (texto, opcoes) => {
         if (p.vivo()) this.telas.aviso(texto, opcoes);
       },
@@ -501,21 +494,15 @@ export class Batalha {
     return this.caiu(l, r, r.casa);
   }
 
-  /** Do convés, a bala pode cair noutra casa que não a visada. */
-  private mirava(casa: Casa | null): string {
-    if (!this.noCanhao || this.visada === null || this.visada === casa) return '';
-    return `mirava ${coordenada(this.visada)}`;
-  }
-
   /** Bala de canhão que se perdeu: fora do mar (sem casa) ou em casa já batida. */
   private perdida(l: Queda, casa: Casa | null): Promise<void> {
     if (casa === null) {
       this.telas.anota('·', `${l.quem} atirou fora do mar.`, l.classe);
-      if (l.meu) l.avisa('Fora do mar', { cor: 'lanterna', sub: l.mirava });
+      if (l.meu) l.avisa('Fora do mar', { cor: 'lanterna' });
     } else {
       const coord = coordenada(casa);
       this.telas.anota(coord, `${l.quem} atirou em casa já batida.`, l.classe);
-      if (l.meu) l.avisa('Casa já batida', { cor: 'lanterna', sub: junta(coord, l.mirava) });
+      if (l.meu) l.avisa('Casa já batida', { cor: 'lanterna', sub: coord });
     }
     return l.p.espera(l.ms);
   }
@@ -525,7 +512,6 @@ export class Batalha {
     const { mar, meu, avisa, p, ms } = l;
     const { Nome } = this.rival;
     const coord = coordenada(casa);
-    const sub = junta(coord, l.mirava);
 
     switch (r.resultado) {
       case 'defendido':
@@ -537,7 +523,7 @@ export class Batalha {
       case 'agua':
         this.marca(mar, casa, 'agua');
         this.telas.anota(coord, `${l.quem} atirou na água.`, l.classe);
-        if (meu && this.noCanhao) avisa('Água', { cor: 'plancton', sub });
+        if (meu && this.noCanhao) avisa('Água', { cor: 'plancton', sub: coord });
         return p.toca((t) => this.cena.agua(mar, casa, t), ms);
       case 'nevoa':
         this.marca(mar, casa, 'nevoa');
@@ -551,7 +537,7 @@ export class Batalha {
         avisa('Mordeu a isca', { cor: 'plancton', sub: coord });
         return p.espera(ms);
       case 'acerto':
-        return this.acertou(l, r.navio, casa, sub);
+        return this.acertou(l, r.navio, casa);
       case 'fundo':
         return this.afundou(l, r.posto!, casa);
       default:
@@ -559,7 +545,7 @@ export class Batalha {
     }
   }
 
-  private acertou(l: Queda, atingido: Msg<'tiro'>['navio'], casa: Casa, sub: string): Promise<void> {
+  private acertou(l: Queda, atingido: Msg<'tiro'>['navio'], casa: Casa): Promise<void> {
     const { mar, meu, avisa, p, ms } = l;
     const { Nome } = this.rival;
     const coord = coordenada(casa);
@@ -567,7 +553,7 @@ export class Batalha {
     const posto = meu ? null : (this.frota.find((f) => f.navio === atingido) ?? null);
     if (meu) {
       this.telas.anota(coord, 'Você acertou alguma coisa.', 'acerto');
-      avisa('Acertou', { cor: 'lanterna', sub });
+      avisa('Acertou', { cor: 'lanterna', sub: coord });
     } else if (atingido) {
       const n = navio(atingido);
       this.telas.anota(coord, `${Nome} acertou ${n.seu}.`, 'mare');
@@ -642,6 +628,7 @@ export class Batalha {
     const coord = coordenada(m.casa);
     this.marca(dono, m.casa, 'agua', true);
     if (dono === 'voce') {
+      this.iscaEm = null;
       this.cena.isca(null);
       this.telas.anota(coord, `${this.rival.Nome} descobriu a isca.`, 'mare');
     } else {
@@ -735,7 +722,9 @@ export class Batalha {
   // ── Estado ────────────────────────────────────────────────────────
 
   private marca(mar: Quem, casa: Casa, marca: MarcaCasa | 'defendido' | 'vazio' | 'talvez', troca = false): void {
-    if (this.mares[mar].poe(casa, marca, troca)) this.cena.marca(mar, casa, marca);
+    if (!this.mares[mar].poe(casa, marca, troca)) return;
+    this.cena.marca(mar, casa, marca);
+    if (mar === 'voce') this.conves();
   }
 
   /** Pista de carta, só no mar rival. Reafirma o que já dizia mais, que a animação pode ter coberto. */

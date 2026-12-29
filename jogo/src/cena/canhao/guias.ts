@@ -1,4 +1,4 @@
-// O que ajuda a mirar: a prévia do arco, a mira pousada na água, o facho na casa visada,
+// O que ajuda a mirar: a prévia do arco, o alvo pousado onde a bala cairia sem vento,
 // as marcas de onde os últimos tiros caíram e o vento à vista (pontos de luz que correm com ele).
 
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import type { Palco } from '../palco';
 import { Particulas } from '../particulas';
 import { sorteio } from '../util';
 import type { Vento, Voo } from './balistica';
-import { MAR } from './medidas';
+import { EIXO, MAR } from './medidas';
 
 const PONTOS_ARCO = 40;
 const PONTOS_RUMO = 26;
@@ -26,26 +26,6 @@ function bolinha(): THREE.CanvasTexture {
   g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
-
-function facho(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 128;
-  const x = c.getContext('2d')!;
-  const g = x.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(255,255,255,0.9)');
-  x.fillStyle = g;
-  x.fillRect(11, 0, 10, 128);
-  const lado = x.createLinearGradient(0, 0, 32, 0);
-  lado.addColorStop(0, 'rgba(0,0,0,1)');
-  lado.addColorStop(0.5, 'rgba(0,0,0,0)');
-  lado.addColorStop(1, 'rgba(0,0,0,1)');
-  x.globalCompositeOperation = 'destination-out';
-  x.fillStyle = lado;
-  x.fillRect(0, 0, 32, 128);
   return new THREE.CanvasTexture(c);
 }
 
@@ -96,12 +76,12 @@ export class Guias {
   private readonly rastro: THREE.Points;
   private readonly rumo: THREE.Points;
   private readonly mira = new THREE.Group();
-  private readonly facho: THREE.Sprite;
+  private readonly halo: THREE.Mesh;
   private readonly quedas: Queda[] = [];
   private readonly brilho = new Particulas(1400, true);
   private readonly fumo = new Particulas(260, false);
   private acumVento = 0;
-  private alvo: { x: number; z: number } | null = null;
+  private tamanho = 1;
 
   constructor(palco: Palco) {
     this.palco = palco;
@@ -112,24 +92,29 @@ export class Guias {
     this.rumo = pontilhado(PONTOS_RUMO, PALETA.plancton, 0.16, mapa);
     (this.rumo.material as THREE.PointsMaterial).opacity = 0.5;
 
-    // Mira: anel deitado na água e uma agulha em pé, para se ver de longe.
-    const anel = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.4, 40).rotateX(-Math.PI / 2), luz(PALETA.osso, 0.95));
-    const miolo = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16).rotateX(-Math.PI / 2), luz(PALETA.osso, 0.95));
-    const agulha = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6).translate(0, 0.5, 0), luz(PALETA.osso, 0.8));
-    this.mira.add(anel, miolo, agulha);
+    // Alvo de onde a bala cairia: dois anéis, cruz e miolo deitados na água, e uma haste acesa
+    // em pé com um losango na ponta, para se ver de longe e de lado.
+    const deitado = (g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => new THREE.Mesh(g.rotateX(-Math.PI / 2), m);
+    const brasa = luz(PALETA.brasa, 1);
+    const osso = luz(PALETA.osso, 1);
+    this.halo = deitado(new THREE.CircleGeometry(0.95, 40), luz(PALETA.brasa, 0.16));
+    const fora = deitado(new THREE.RingGeometry(0.62, 0.74, 48), brasa);
+    const dentro = deitado(new THREE.RingGeometry(0.3, 0.37, 40), osso);
+    const miolo = deitado(new THREE.CircleGeometry(0.09, 16), osso);
+    this.mira.add(this.halo, fora, dentro, miolo);
+    for (let i = 0; i < 4; i++) {
+      const traco = deitado(new THREE.PlaneGeometry(0.07, 0.34), osso);
+      traco.position.set(Math.sin((i * Math.PI) / 2) * 0.95, 0, Math.cos((i * Math.PI) / 2) * 0.95);
+      traco.rotation.y = (i * Math.PI) / 2;
+      this.mira.add(traco);
+    }
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 6).translate(0, 0.85, 0), luz(PALETA.brasa, 0.9));
+    const ponta = new THREE.Mesh(new THREE.OctahedronGeometry(0.16).translate(0, 1.9, 0), osso);
+    this.mira.add(haste, ponta);
+    this.mira.renderOrder = 8;
     this.mira.visible = false;
 
-    this.facho = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: facho(), color: PALETA.lanterna, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending,
-        depthWrite: false, fog: false,
-      }),
-    );
-    this.facho.center.set(0.5, 0);
-    this.facho.scale.set(0.9, 3.4, 1);
-    this.facho.visible = false;
-
-    this.grupo.add(this.arco, this.rastro, this.rumo, this.mira, this.facho, this.fumo.pontos, this.brilho.pontos);
+    this.grupo.add(this.arco, this.rastro, this.rumo, this.mira, this.fumo.pontos, this.brilho.pontos);
     this.grupo.visible = false;
     palco.cena.add(this.grupo);
     this.letras();
@@ -150,16 +135,12 @@ export class Guias {
     pos.needsUpdate = true;
   }
 
-  /** Onde a bala cairia. Nulo esconde a mira. */
+  /** Onde a bala cairia. Nulo esconde o alvo. Longe ele cresce, para não sumir de vista. */
   cairia(p: { x: number; z: number } | null): void {
     this.mira.visible = p !== null;
-    if (p) this.mira.position.set(p.x, 0, p.z);
-  }
-
-  /** Facho de luz sobre a casa visada. */
-  visa(p: { x: number; z: number } | null): void {
-    this.alvo = p;
-    this.facho.visible = p !== null;
+    if (!p) return;
+    this.mira.position.set(p.x, 0, p.z);
+    this.tamanho = 0.72 + Math.hypot(p.x - EIXO.x, p.z - EIXO.z) / 22;
   }
 
   /** Marca onde o tiro caiu e guarda o caminho que ele fez. As marcas antigas vão apagando. */
@@ -186,7 +167,6 @@ export class Guias {
     this.previa(null);
     this.linha(null);
     this.cairia(null);
-    this.visa(null);
   }
 
   /** Brasa que a bala deixa pelo caminho. */
@@ -244,12 +224,9 @@ export class Guias {
     const onda = (x: number, z: number) => alturaOnda(x, z, t);
     if (this.mira.visible) {
       const p = this.mira.position;
-      p.y = onda(p.x, p.z) + 0.1;
-      this.mira.scale.setScalar(1 + Math.sin(t * 5) * 0.06);
-    }
-    if (this.alvo) {
-      this.facho.position.set(this.alvo.x, onda(this.alvo.x, this.alvo.z) + 0.05, this.alvo.z);
-      this.facho.material.opacity = 0.6 + Math.sin(t * 3.2) * 0.18;
+      p.y = onda(p.x, p.z) + 0.12;
+      this.mira.scale.setScalar(this.tamanho * (1 + Math.sin(t * 7) * 0.08));
+      (this.halo.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(t * 7) * 0.07;
     }
     for (const q of this.quedas) q.anel.position.set(q.x, onda(q.x, q.z) + 0.08, q.z);
     const rumo = this.rumo.geometry;

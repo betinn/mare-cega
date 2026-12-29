@@ -192,23 +192,21 @@
       <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="desistir"><span>Desistir</span></button>
     </div>
 
-    <!-- Canhão: os controles do convés, só em sala de canhão -->
+    <!-- Canhão: em sala de canhão a batalha inteira se vê do convés -->
     <div class="canhao" id="canhao" hidden>
-      <div class="cn-esq">
-        <button type="button" class="mc-botao mc-botao--fantasma mc-botao--pequeno" id="deixa-canhao" aria-keyshortcuts="Escape"><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
-        <output class="mc-selo mc-selo--lanterna" id="selo-alvo">Sem alvo</output>
+      <div class="cn-mapa">
+        <p class="mc-rotulo mc-rotulo--plancton mc-rotulo--menor">Seu mar</p>
+        <div class="minimapa" id="minimapa" role="img" aria-label="Seu mar"></div>
       </div>
-      <div class="cn-vento" id="vento">
-        <svg id="vento-seta" role="img" aria-label="Sem vento"><use href="#i-vento"/></svg>
-        <p aria-hidden="true"><span class="mc-numero" id="vento-nos">0</span><span class="mc-rotulo mc-rotulo--menor">nós</span></p>
-      </div>
-      <p class="cn-dica mc-rotulo" id="dica-canhao" aria-live="polite"></p>
       <div class="cn-fogo">
         <div class="cn-medidor" id="medidor" aria-hidden="true">
           <i class="nivel"></i>
-          <i class="marca" id="medidor-marca" hidden></i>
         </div>
         <div class="cn-botoes">
+          <div class="cn-vento" id="vento">
+            <svg id="vento-seta" role="img" aria-label="Sem vento"><use href="#i-vento"/></svg>
+            <p aria-hidden="true"><span class="mc-numero" id="vento-nos">0</span><span class="mc-rotulo mc-rotulo--menor">nós</span></p>
+          </div>
           <button type="button" class="mc-botao mc-botao--fantasma" id="luneta" aria-pressed="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-luneta"/></svg> Luneta <kbd class="mc-tecla" aria-hidden="true">L</kbd></button>
           <button type="button" class="mc-botao mc-botao--brasa mc-botao--grande" id="fogo" aria-keyshortcuts="Space">Fogo <kbd class="mc-tecla" aria-hidden="true">espaço</kbd></button>
         </div>
@@ -251,7 +249,7 @@
     <h2 class="mc-subtitulo" id="regras-titulo">Cinco coisas e pronto</h2>
     <ol class="regras-lista">
       <li><span class="mc-numero">1</span><p>Cada lado esconde <strong>5 navios</strong> num mar de 10 × 10.</p></li>
-      <li><span class="mc-numero">2</span><p>Na sua vez, escolha uma casa do mar adversário e atire. No <strong>canhão</strong>, você mira do convés e o vento desvia a bala.</p></li>
+      <li><span class="mc-numero">2</span><p>Na sua vez, escolha uma casa do mar adversário e atire. No <strong>canhão</strong>, a batalha é toda do convés: você mira, o vento desvia a bala e o seu mar fica no mini mapa.</p></li>
       <li><span class="mc-numero">3</span><p><b class="cor-plancton">Anel de plâncton</b> é água. <b class="cor-brasa">Brasa</b> é acerto.</p></li>
       <li><span class="mc-numero">4</span><p>Leve <strong>3 cartas</strong> de poder. Cada uma vale uma vez.</p></li>
       <li><span class="mc-numero">5</span><p>Afunde os 5 antes que afundem os seus.</p></li>

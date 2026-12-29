@@ -56,6 +56,12 @@ const limites = (casas: Casa[]) => {
   return { i0: Math.min(...is), i1: Math.max(...is), j0: Math.min(...js), j1: Math.max(...js) };
 };
 
+/** Bala vista do convés: de onde ela sai e quem a acompanha com o olhar. */
+export interface DoConves {
+  de: THREE.Vector3;
+  olho?: (p: THREE.Vector3) => void;
+}
+
 export class Partida {
   private readonly palco: Palco;
   private readonly relogio: Relogio;
@@ -363,18 +369,24 @@ export class Partida {
 
   // ── Lances ────────────────────────────────────────────────────────
 
+  /** De onde sai a bala de quem atira, na vista de cima. */
+  private boca(quem: Quem): THREE.Vector3 {
+    const tab = this.mares[quem].tab;
+    return new THREE.Vector3(tab.cx * 0.6, 1.2, tab.cz * 0.6);
+  }
+
   private lance(ms: number, f: (l: Linha) => Promise<void>): Promise<void> {
     return this.relogio.roda(f, 'partida', ms);
   }
 
-  voa(quem: Quem, casa: Casa, ms: number): Promise<void> {
+  /** `saida` troca de onde a bala sai e deixa acompanhá-la: é a vista do convés. */
+  voa(quem: Quem, casa: Casa, ms: number, saida?: DoConves): Promise<void> {
     return this.lance(ms, async (l) => {
       const alvo: Quem = quem === 'voce' ? 'rival' : 'voce';
       const tab = this.mares[alvo].tab;
-      const boca = this.mares[quem].tab;
-      const de = new THREE.Vector3(boca.cx * 0.6, 1.2, boca.cz * 0.6);
-      const bala = () =>
-        this.fx.tiro(l, de, (v) => tab.mundo(casa, v).setY(0.1), (ms / 1000) * 0.96, quem === 'rival' && ms >= 1500 ? 8 : 6);
+      const de = saida?.de ?? this.boca(quem);
+      const altura = quem === 'rival' && ms >= 1500 ? 8 : 6;
+      const bala = () => this.fx.tiro(l, de, (v) => tab.mundo(casa, v).setY(0.1), (ms / 1000) * 0.96, altura, saida?.olho);
       // A casa visada acende enquanto a bala voa: é a janela para defender.
       if (quem === 'rival') await this.lampeja(alvo, [casa], MEDUSA, bala);
       else await bala();
@@ -382,14 +394,13 @@ export class Partida {
   }
 
   /** A bala do canhão que erra o mar: cai logo depois da borda. */
-  voaFora(quem: Quem, ms: number): Promise<void> {
+  voaFora(quem: Quem, ms: number, saida?: DoConves): Promise<void> {
     return this.lance(ms, async (l) => {
       const tab = this.mares[quem === 'voce' ? 'rival' : 'voce'].tab;
-      const boca = this.mares[quem].tab;
-      const de = new THREE.Vector3(boca.cx * 0.6, 1.2, boca.cz * 0.6);
+      const de = saida?.de ?? this.boca(quem);
       const lado = Math.random() < 0.5 ? -1 : 1;
       const para = new THREE.Vector3(tab.cx + lado * 6.3, 0.1, tab.cz + (Math.random() - 0.5) * 8);
-      await this.fx.tiro(l, de, (v) => v.copy(para), (ms / 1000) * 0.96, 6);
+      await this.fx.tiro(l, de, (v) => v.copy(para), (ms / 1000) * 0.96, 6, saida?.olho);
       this.fx.respingo(para, 0.6);
     });
   }

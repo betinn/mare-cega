@@ -231,7 +231,15 @@ export class Efeitos {
   }
 
   // Bala de canhão em arco, deixando rastro. `para` é consultado a cada passo.
-  async tiro(linha: Linha, de: THREE.Vector3, para: Onde, dur: number, altura: number): Promise<void> {
+  /** `olho` recebe a posição da bala a cada quadro, para quem quiser acompanhá-la. */
+  async tiro(
+    linha: Linha,
+    de: THREE.Vector3,
+    para: Onde,
+    dur: number,
+    altura: number,
+    olho?: (p: THREE.Vector3) => void,
+  ): Promise<void> {
     const bala = this.balaMolde.clone();
     bala.position.copy(de);
     this.palco.cena.add(bala);
@@ -247,6 +255,7 @@ export class Efeitos {
           p.y += altura * 4 * k * (1 - k);
           bala.rotation.x += 0.3;
           bala.rotation.z += 0.17;
+          olho?.(p);
           for (let i = 0; i < 2; i++) {
             this.luz.emite({
               x: p.x + sorteio(-0.05, 0.05), y: p.y + sorteio(-0.05, 0.05), z: p.z + sorteio(-0.05, 0.05),

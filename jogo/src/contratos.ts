@@ -26,8 +26,6 @@ export interface Ponteiro {
 export interface MedidaCanhao {
   /** Força carregada, de 0 a 1 do medidor. */
   nivel: number;
-  /** Onde a casa visada fica no medidor, sem contar o vento. Nulo sem casa visada. */
-  marca: number | null;
   /** Para onde o vento sopra em relação ao cano, em graus: 0 é vento de popa. */
   rumo: number;
   nos: number;
@@ -35,15 +33,13 @@ export interface MedidaCanhao {
   luneta: boolean;
 }
 
-/** A vista do convés, de onde se dispara o canhão. Só existe dentro da batalha. */
+/** A vista do convés, de onde se dispara o canhão. Em sala de canhão, é a da batalha inteira. */
 export interface CenaCanhao {
   readonly ativo: boolean;
-  /** Corta para o convés, com o canhão virado para a casa. */
-  entra(casa: Casa): void;
+  /** Corta para o convés: o mar rival à frente, o seu atrás. */
+  entra(): void;
   /** Volta à vista dos dois mares. */
   sai(): void;
-  /** Casa visada: o canhão vira para ela. Nulo solta. */
-  visa(casa: Casa | null): void;
   vento(v: Vento): void;
   /** Dá ou tira o canhão da mão: sem ele não se carrega nem se dispara. */
   arma(sim: boolean): void;
@@ -94,9 +90,10 @@ export interface Cena {
 
   // Batalha: cada promessa termina quando a animação acaba, em até `ms`.
   // As cartas só animam. Quem pinta a pista na água é o maestro, com `marca`.
-  /** A bala voa. `quem` é o atirador; a casa visada acende quando o tiro é contra você. */
+  /** A bala voa. `quem` é o atirador; a casa visada acende quando o tiro é contra você.
+   *  Do convés, a sua sai do canhão e a do rival vem de além do mar dele. */
   voa(quem: Quem, casa: Casa, ms: number): Promise<void>;
-  /** A bala do canhão que vai cair fora do mar, vista de cima. */
+  /** A bala do canhão que vai cair fora do mar. */
   voaFora(quem: Quem, ms: number): Promise<void>;
   agua(mar: Quem, casa: Casa, ms: number): Promise<void>;
   /** `posto` só existe no seu mar: o fogo pega no navio certo. */
@@ -150,13 +147,19 @@ export interface LinhaFrota {
   afundado: boolean;
 }
 
-/** O canhão na tela: nulo quando se veem os dois mares. */
+/** Uma casa do seu mar no mini mapa: a marca que ela tem, um navio seu inteiro ou o barril da isca. */
+export type CasaMini = MarcaMar | 'navio' | 'barril';
+
+/** O convés na tela: nulo quando se veem os dois mares. */
 export interface EstadoCanhao {
-  /** Coordenada da casa visada; vazio sem casa. */
-  alvo: string;
   /** Dá para carregar e disparar agora. */
   armado: boolean;
-  dica: string;
+  /** O seu mar, casa a casa, para o mini mapa. */
+  mar: CasaMini[];
+  /** Casa do seu mar onde a bala do rival vai cair, enquanto ela voa. */
+  vindo: Casa | null;
+  /** A carta escolhida vai no seu mar: o mini mapa espera o toque. */
+  escolhe: boolean;
 }
 
 /** O que a pessoa pede. O maestro responde a cada um. */
@@ -175,8 +178,8 @@ export interface Pedidos {
   carregarCanhao(): void;
   dispararCanhao(): void;
   cancelarCanhao(): void;
-  /** Volta do convés para a vista dos dois mares. */
-  deixarCanhao(): void;
+  /** Toque numa casa do seu mar, pelo mini mapa: é onde vai a isca. */
+  tocarMeuMar(casa: Casa): void;
   desistir(): void;
   revanche(): void;
 }
@@ -208,7 +211,7 @@ export interface Telas {
   dica(texto: string): void;
   /** Botão Defender à vista por `ms`. Zero esconde. */
   defesa(ms: number): void;
-  /** Os controles do canhão, no convés. Nulo volta aos dois mares. */
+  /** Os controles do canhão e o mini mapa, no convés. Nulo volta aos dois mares. */
   canhao(estado: EstadoCanhao | null): void;
   anota(coord: string, texto: string, classe?: '' | 'acerto' | 'mare'): void;
   aviso(texto: string, opcoes?: { cor?: '' | 'lanterna' | 'plancton' | 'medusa' | 'brasa'; sub?: string }): void;

@@ -10,7 +10,8 @@ import { Efeitos } from './efeitos';
 import { disposicao, vistaBatalha, vistaPreparo, type Disposicao } from './enquadro';
 import { carregaModelos } from './modelos';
 import { Palco } from './palco';
-import { Partida } from './partida';
+import { Partida, type DoConves } from './partida';
+import { sorteio } from './util';
 import { carregaFonte } from './tabuleiro';
 import { Relogio } from './tempo';
 
@@ -28,6 +29,14 @@ const GRADES: Record<Tela, [number, number]> = {
 };
 
 const feito = Promise.resolve();
+
+/** No convés, o seu mar fica atrás de você. */
+const SEU_MAR = { x: MAR.x, z: MAR.z + 27 };
+
+/** A bala do rival, vista do convés: sai de além do mar dele e o olhar a acompanha. */
+function daLonge(canhao: Canhao): DoConves {
+  return { de: new THREE.Vector3(MAR.x + sorteio(-2.5, 2.5), 1.4, MAR.z - 12.1), olho: (p) => canhao.acompanha(p) };
+}
 
 export function criaCena(canvas: HTMLCanvasElement): Cena {
   const palco = new Palco(canvas);
@@ -98,21 +107,17 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     get ativo() {
       return noCanhao;
     },
-    entra(casa) {
-      if (!m || tela !== 'batalha') return;
-      if (!noCanhao) {
-        noCanhao = true;
-        m.partida.semRealce();
-        // O seu mar fica longe, fora de vista.
-        m.partida.disposicao({ ladoALado: false, mares: { voce: { x: 0, z: 300 }, rival: MAR } });
-        m.cenario.disposicao(true);
-        m.partida.grades(0, 1, 0.2);
-        m.canhao.liga(true);
-      }
-      m.canhao.visa(casa, true);
+    entra() {
+      if (!m || tela !== 'batalha' || noCanhao) return;
+      noCanhao = true;
+      m.partida.semRealce();
+      // O seu mar fica atrás do convés: as balas do rival passam por cima e caem lá.
+      m.partida.disposicao({ ladoALado: false, mares: { voce: SEU_MAR, rival: MAR } });
+      m.cenario.disposicao(true);
+      m.partida.grades(0, 1, 0.2);
+      m.canhao.liga(true);
     },
     sai: saiDoCanhao,
-    visa: (casa) => m?.canhao.visa(casa),
     vento: (v) => m?.canhao.vento(v),
     arma: (sim) => m?.canhao.arma(sim),
     carrega: () => {
@@ -267,8 +272,16 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     semRealce: () => m?.partida.semRealce(),
     marca: (mar, casa, marca) => m?.partida.marca(mar, casa, marca),
     naufragio: (mar, posto) => m?.partida.naufragio(mar, posto),
-    voa: (quem, casa, ms) => m?.partida.voa(quem, casa, ms) ?? feito,
-    voaFora: (quem, ms) => m?.partida.voaFora(quem, ms) ?? feito,
+    voa(quem, casa, ms) {
+      if (!m) return feito;
+      if (!noCanhao) return m.partida.voa(quem, casa, ms);
+      // Do convés: a sua bala de carta sai do canhão; a do rival vem de além do mar dele.
+      return m.partida.voa(quem, casa, ms, quem === 'voce' ? { de: m.canhao.atira(casa) } : daLonge(m.canhao));
+    },
+    voaFora(quem, ms) {
+      if (!m) return feito;
+      return m.partida.voaFora(quem, ms, noCanhao && quem === 'rival' ? daLonge(m.canhao) : undefined);
+    },
     agua: (mar, casa, ms) => m?.partida.agua(mar, casa, ms) ?? feito,
     acerto: (mar, casa, posto, ms) => m?.partida.acerto(mar, casa, posto, ms) ?? feito,
     afunda: (mar, posto, casa, ms) => m?.partida.afunda(mar, posto, casa, ms) ?? feito,
