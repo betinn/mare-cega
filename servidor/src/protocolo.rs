@@ -9,6 +9,8 @@ use crate::regras::{Carta, Navio, Posto};
 pub enum Modo {
     Mare,
     Duelo,
+    /// Tempo real, até 5 barcos. Quem cuida é `arena.rs`.
+    Tempestade,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +61,22 @@ pub enum Entrada {
     Desistir {},
     Revanche {},
     Sair {},
+    // Só na Tempestade.
+    /// Larga a partida, ou pede outra.
+    Comecar {},
+    Nome {
+        nome: String,
+    },
+    /// Para onde o canhão aponta (radianos, no mundo) e a que distância a bala deve cair.
+    Fogo {
+        giro: f32,
+        alcance: f32,
+    },
+    /// Quem já afundou solta uma mina neste ponto do mar.
+    Mina {
+        x: f32,
+        z: f32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -316,6 +334,61 @@ pub struct Retrato {
     pub vez: Option<Vez>,
 }
 
+// ── Tempestade ──────────────────────────────────────────────────────
+
+/// Um dos 5 lugares da sala. Lugar vago é de bot.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Lugar {
+    pub nome: String,
+    pub bot: bool,
+    pub presente: bool,
+    /// Pediu outra partida.
+    pub pronto: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct NauVista {
+    pub vida: u8,
+    /// Colocação de quem já afundou; 0 é quem ainda navega.
+    pub lugar: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct MinaVista {
+    pub id: u32,
+    pub de: u8,
+    pub x: f32,
+    pub z: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Causa {
+    Bala,
+    Mina,
+    Raio,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Colocado {
+    /// Lugar na sala, de 0 a 4.
+    pub i: u8,
+    pub lugar: u8,
+    pub tiros: u16,
+    pub acertos: u16,
+    pub afundou: u8,
+}
+
+/// Onde está tudo num instante: `k` é o relógio da partida, em tiques.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Instante {
+    pub k: u32,
+    /// Olho da tempestade: x, z e raio do mar calmo.
+    pub olho: [f32; 3],
+    /// Cada barco: x, z, rumo, velocidade e guinada.
+    pub n: Vec<[f32; 5]>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Saida {
@@ -418,6 +491,61 @@ pub enum Saida {
     },
     Encerrada {
         motivo: MotivoEncerrada,
+    },
+    // Tempestade
+    Saguao {
+        fase: FaseSala,
+        eu: u8,
+        lugares: Vec<Lugar>,
+        /// Alguém pediu outra partida: ela começa neste prazo, mesmo sem todos.
+        prazo_ms: Option<u32>,
+    },
+    /// Retrato completo: na largada e para quem volta no meio.
+    Arena {
+        eu: u8,
+        /// Tique em que os canhões liberam.
+        largada: u32,
+        naus: Vec<NauVista>,
+        minas: Vec<MinaVista>,
+        #[serde(flatten)]
+        agora: Instante,
+    },
+    Mar(Instante),
+    Bala {
+        id: u32,
+        de: u8,
+        k: u32,
+        x: f32,
+        z: f32,
+        giro: f32,
+        elev: f32,
+        vel: f32,
+    },
+    /// Um barco levou dano. `id` é o da bala ou da mina.
+    Impacto {
+        causa: Causa,
+        id: u32,
+        de: Option<u8>,
+        alvo: u8,
+        vida: u8,
+        x: f32,
+        y: f32,
+        z: f32,
+    },
+    Afundou {
+        alvo: u8,
+        por: Option<u8>,
+        causa: Causa,
+        lugar: u8,
+    },
+    Mina(MinaVista),
+    /// A mina sumiu sem pegar ninguém. `estouro`: uma bala a acertou.
+    MinaFim {
+        id: u32,
+        estouro: bool,
+    },
+    Podio {
+        ordem: Vec<Colocado>,
     },
     Erro {
         codigo: Codigo,

@@ -1,7 +1,7 @@
 // O mar em 3D. Implementa `Cena` (ver ../contratos.ts).
 
 import * as THREE from 'three';
-import type { Cena, CenaCanhao, MedidaCanhao, Ponteiro, Tela } from '../contratos';
+import type { Cena, CenaCanhao, CenaTempestade, MedidaCanhao, Ponteiro, Tela } from '../contratos';
 import type { Quem } from '../protocolo';
 import { Canhao } from './canhao';
 import { MAR } from './canhao/medidas';
@@ -13,19 +13,24 @@ import { Palco } from './palco';
 import { Partida, type DoConves } from './partida';
 import { sorteio } from './util';
 import { carregaFonte } from './tabuleiro';
+import { MarDaTempestade } from './tempestade';
 import { Relogio } from './tempo';
 
 interface Montada {
   partida: Partida;
   cenario: Cenario;
   canhao: Canhao;
+  tempestade: MarDaTempestade;
 }
 
-const MENUS: Tela[] = ['abertura', 'modo', 'sala'];
+const MENUS: Tela[] = ['abertura', 'modo', 'sala', 'saguao'];
+/** Telas do mar em tempo real, que cuida da própria câmera. */
+const TEMPESTADE: Tela[] = ['tempestade', 'podio'];
 /** Grades de cada tela: a sua e a do rival. */
 const GRADES: Record<Tela, [number, number]> = {
   carregando: [0, 0], abertura: [0, 0], modo: [0, 0], sala: [0, 0],
   posicionar: [1, 0], cartas: [0.6, 0], batalha: [0.75, 1], fim: [0.6, 0.6],
+  saguao: [0, 0], tempestade: [0, 0], podio: [0, 0],
 };
 
 const feito = Promise.resolve();
@@ -55,6 +60,7 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
   // ── Câmera ────────────────────────────────────────────────────────
 
   function aplicaCamera(): void {
+    if (TEMPESTADE.includes(tela)) return;
     const { camera, cam } = palco;
     const estreita = camera.aspect < 0.8;
     if (MENUS.includes(tela) || tela === 'carregando') {
@@ -134,15 +140,44 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     },
   };
 
+  // ── Tempestade ────────────────────────────────────────────────────
+
+  /** O que se pediu antes de a cena estar pronta. */
+  const naMontagem: ((t: MarDaTempestade) => void)[] = [];
+  const quandoMontada = (f: (t: MarDaTempestade) => void): void => {
+    if (m) f(m.tempestade);
+    else naMontagem.push(f);
+  };
+
+  const tempestade: CenaTempestade = {
+    recebe: (lance) => m?.tempestade.recebe(lance),
+    nomes: (nomes) => m?.tempestade.nomes(nomes),
+    sai: () => m?.tempestade.sai(),
+    arrasta: (dx, dy) => m?.tempestade.arrasta(dx, dy),
+    gatilho: (sim) => m?.tempestade.gatilho(sim),
+    luneta: (sim) => m?.tempestade.luneta(sim),
+    tecla: (codigo, apertada) => m?.tempestade.tecla(codigo, apertada) ?? false,
+    direcaoDe: (i) => m?.tempestade.direcaoDe(i) ?? 0,
+    aoAtirar: (f) => quandoMontada((t) => t.aoAtirar(f)),
+    aoTocar: (f) => quandoMontada((t) => t.aoTocar(f)),
+    aoMedir: (f) => quandoMontada((t) => t.aoMedir(f)),
+  };
+
   // ── Telas ─────────────────────────────────────────────────────────
 
   function aplicaTela(antes: Tela): void {
     if (!m) return;
     const { partida, cenario } = m;
     if (tela !== 'batalha') saiDoCanhao();
+    if (TEMPESTADE.includes(antes) && !TEMPESTADE.includes(tela)) {
+      m.tempestade.sai();
+      aplicaCamera();
+      palco.cam.salta();
+    }
+    if (tela === 'podio') m.tempestade.podio();
     if (antes === 'posicionar') partida.larga();
     if (antes !== tela) partida.semRealce();
-    if (MENUS.includes(tela) || (tela === 'posicionar' && antes === 'fim')) partida.limpa();
+    if (MENUS.includes(tela) || TEMPESTADE.includes(tela) || (tela === 'posicionar' && antes === 'fim')) partida.limpa();
     const [voce, rival] = GRADES[tela];
     partida.grades(voce, rival, MENUS.includes(tela) ? 0.6 : 1.2);
     cenario.mostraVitrine(MENUS.includes(tela));
@@ -219,7 +254,9 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
     cenario.disposicao(lugares.ladoALado);
     const peca = new Canhao(palco, fx);
     peca.aoMedir(medir);
-    m = { partida, cenario, canhao: peca };
+    const tempestade = new MarDaTempestade(palco, fx);
+    m = { partida, cenario, canhao: peca, tempestade };
+    for (const f of naMontagem) f(tempestade);
 
     // No fim de partida o mar comemora (ou cobra) sem parar.
     palco.quadros.push((dt) => {
@@ -301,5 +338,6 @@ export function criaCena(canvas: HTMLCanvasElement): Cena {
       if (palco.cam.parada) palco.cam.salta();
     },
     canhao,
+    tempestade,
   };
 }

@@ -98,9 +98,12 @@ export function noVoo(voo: Voo, t: number, destino: Ponto): Ponto {
 }
 
 /** Como a força (0 a 1) vira pólvora e elevação: mais força, mais pólvora, e o cano sobe junto. */
-function carga(forca: number): { elev: number; vel: number } {
-  return { elev: mistura(22, 40, forca) * grau, vel: mistura(6.4, 15.4, forca) };
-}
+type Carga = (forca: number) => { elev: number; vel: number };
+
+const carga: Carga = (forca) => ({ elev: mistura(22, 40, forca) * grau, vel: mistura(6.4, 15.4, forca) });
+
+/** A da Tempestade (servidor/src/tempestade.rs): mais rasa e mais rápida, e perto o cano abaixa. */
+export const cargaRasa: Carga = (forca) => ({ elev: mistura(-10, 36, forca) * grau, vel: mistura(4.5, 16.5, forca) });
 
 /**
  * A tabela de tiro: quanto de força leva a bala a cada distância, sem vento.
@@ -111,13 +114,15 @@ export class Regua {
   readonly max: number;
   private readonly amostras: number;
   private readonly alcances: number[] = [];
+  private readonly carga: Carga;
 
-  constructor(alturaEixo: number, amostras = 96) {
+  constructor(alturaEixo: number, daForca: Carga = carga, amostras = 96) {
     this.amostras = amostras;
+    this.carga = daForca;
     const eixo = { x: 0, y: alturaEixo, z: 0 };
     const calmo = { x: 0, z: 0 };
     for (let i = 0; i <= amostras; i++) {
-      const { queda } = voa(eixo, { giro: 0, ...carga(i / amostras) }, calmo);
+      const { queda } = voa(eixo, { giro: 0, ...daForca(i / amostras) }, calmo);
       const r = Math.hypot(queda.x, queda.z);
       // Só o trecho em que mais força leva mais longe.
       if (this.alcances.length && r <= this.alcances.at(-1)!) break;
@@ -149,6 +154,6 @@ export class Regua {
   }
 
   disparo(giro: number, alcance: number): Disparo {
-    return { giro, ...carga(this.forcaDe(alcance)) };
+    return { giro, ...this.carga(this.forcaDe(alcance)) };
   }
 }

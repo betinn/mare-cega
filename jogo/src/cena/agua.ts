@@ -75,6 +75,7 @@ uniform vec4 uOndulacoes[${N_OND}];   // x, z, nascimento, força (negativa = br
 uniform vec4 uTabuleiros[2];          // cx, cz, intensidade, lado (0 seu, 1 adversário)
 uniform sampler2D uEstado0;
 uniform sampler2D uEstado1;
+uniform vec4 uOlho;                   // tempestade: x, z, raio do mar calmo, intensidade
 uniform vec4 uCasas[${N_CASAS}];      // x, z, cor (0 plâncton, 1 brasa, 2 lanterna, 3 medusa), intensidade
 uniform vec4 uBrilhos[${N_BRILHOS}];  // x, z, raio em x, raio em z
 uniform vec4 uBrilhosCor[${N_BRILHOS}]; // rgb, intensidade
@@ -239,6 +240,14 @@ void main() {
     }
   }
 
+  // Tempestade: a água de fora escurece e a borda do mar calmo acende.
+  if (uOlho.w > 0.001) {
+    vec2 q = p - uOlho.xy;
+    float borda = length(q) - uOlho.z + sin(atan(q.y, q.x) * 26.0 + uTempo * 2.0) * 0.2;
+    cor = mix(cor, cor * 0.4 + uCorHorizonte * 0.2, smoothstep(-0.5, 2.5, borda) * uOlho.w);
+    cor += mix(uCorLua, uCorMedusa, 0.6) * (exp(-pow(borda / 0.26, 2.0)) * 0.9 + exp(-abs(borda) * 0.9) * 0.16) * uOlho.w;
+  }
+
   float nev = 1.0 - exp(-pow(dist * uNevoa, 2.0));
   cor = mix(cor, uCorHorizonte, nev);
   gl_FragColor = vec4(cor, 1.0);
@@ -282,6 +291,7 @@ function criaUniformes() {
     uTabuleiros: vetores(2, () => new THREE.Vector4()),
     uEstado0: { value: texturaVazia() },
     uEstado1: { value: texturaVazia() },
+    uOlho: { value: new THREE.Vector4() },
     uCasas: vetores(N_CASAS, () => new THREE.Vector4()),
     uBrilhos: vetores(N_BRILHOS, () => new THREE.Vector4(0, 0, 1, 1)),
     uBrilhosCor: vetores(N_BRILHOS, () => new THREE.Vector4()),

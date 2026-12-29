@@ -9,6 +9,7 @@ import { criaCanhao } from './canhao';
 import { criaFim } from './fim';
 import { criaMenus } from './menus';
 import { criaPreparo } from './preparo';
+import { criaTelasTempestade } from './tempestade';
 
 /** O ponteiro chega ao maestro; no posicionamento ele repassa por aqui. */
 export interface Preparo {
@@ -30,6 +31,8 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
       batalha.sai();
       canhao.sai();
     }
+    if (antes === 'tempestade') tempestade.sai();
+    if (tela === 'tempestade') tempestade.entra();
     if (tela === 'abertura' || tela === 'modo' || tela === 'sala') preparo.descarta();
     atual = tela;
     document.body.dataset.tela = tela;
@@ -49,6 +52,7 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
   const preparo = criaPreparo(cena, pedidos, mostra, agora);
   const batalha = criaBatalha(pedidos);
   const canhao = criaCanhao(cena, pedidos);
+  const tempestade = criaTelasTempestade(cena, pedidos, agora);
   const fim = criaFim(pedidos, () => {
     mostra('modo');
     pedidos.sair();
@@ -64,6 +68,8 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
       batalha.defende();
     } else if (atual === 'batalha' && canhao.tecla(ev, true)) {
       ev.preventDefault();
+    } else if (tempestade.tecla(ev, true)) {
+      ev.preventDefault();
     } else if (ev.key.toLowerCase() === 'r' && !ev.repeat) {
       if (atual === 'posicionar') preparo.gira();
       else if (atual === 'batalha') batalha.teclaGirar();
@@ -74,7 +80,7 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     if (ev.key === ' ' && engoleEspaco) {
       ev.preventDefault();
       engoleEspaco = false;
-    } else if (canhao.tecla(ev, false)) {
+    } else if (canhao.tecla(ev, false) || tempestade.tecla(ev, false)) {
       ev.preventDefault();
     }
   });
@@ -85,6 +91,7 @@ export function criaTelas(cena: Cena, pedidos: Pedidos): Telas & { preparo: Prep
     ...batalha.telas,
     // O convés só existe na tela da batalha.
     canhao: (estado) => canhao.telas.canhao(atual === 'batalha' ? estado : null),
+    tempestade: tempestade.telas,
     mostra,
     get atual() {
       return atual;

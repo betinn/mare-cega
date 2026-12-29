@@ -183,6 +183,11 @@ export function criaRede(): Rede {
       fila.push(comando);
       if (!relogioFila) escoa();
     },
+    renova() {
+      if (!dentro) return;
+      solta();
+      cai(true);
+    },
     larga() {
       // O que estava na fila (o `sair`) ainda vai antes de fechar.
       if (fio?.readyState === WebSocket.OPEN) for (const c of fila) fio.send(JSON.stringify(c));

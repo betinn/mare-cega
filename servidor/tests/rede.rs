@@ -825,3 +825,31 @@ async fn no_duelo_quem_entra_fica_sabendo_que_a_sala_e_de_canhao() {
     assert!(da_vez.ate("voo").await.get("bala").is_some());
     assert!(outro.ate("voo").await.get("bala").is_none());
 }
+
+#[tokio::test]
+async fn tempestade_pela_rede() {
+    let porta = sobe().await;
+    let mut a = conecta(porta).await;
+    a.manda(json!({"t": "criar", "modo": "tempestade"})).await;
+    let (codigo, _) = sala(&mut a).await;
+    let mut b = conecta(porta).await;
+    b.manda(json!({"t": "entrar", "codigo": codigo})).await;
+    sala(&mut b).await;
+    b.manda(json!({"t": "comecar"})).await;
+    assert_eq!(a.ate("arena").await["eu"], 0);
+    assert_eq!(b.ate("arena").await["eu"], 1);
+    let antes = a.ate("mar").await["k"].as_u64().unwrap();
+    assert_eq!(a.ate("mar").await["k"].as_u64().unwrap(), antes + 4);
+    a.manda(json!({"t": "fogo", "giro": 0.5, "alcance": 9})).await;
+    loop {
+        let v = a.recebe().await;
+        if v["t"] == "erro" {
+            assert_eq!(v["codigo"], "fora_de_hora", "a largada ainda não foi");
+            break;
+        }
+    }
+    // Tempestade com canhão não existe.
+    let mut c = conecta(porta).await;
+    c.manda(json!({"t": "criar", "modo": "tempestade", "canhao": true})).await;
+    c.erro("fora_de_hora").await;
+}

@@ -3,9 +3,9 @@
 Batalha naval às cegas, à noite, num mar que brilha. No navegador, no celular ou no computador:
 <https://marecega.rascunhos.app>
 
-Dois modos: contra **a Maré**, a adversária do jogo, em três níveis, ou **duelo** entre duas pessoas, por link.
+Três modos: contra **a Maré**, a adversária do jogo, em três níveis; **duelo** entre duas pessoas, por link; e **Tempestade**, em tempo real, para até cinco.
 
-Dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em que a bala cai na casa tocada, ou o **canhão**, em que a batalha inteira se vê do convés, em primeira pessoa: você mira, a bala faz a curva com o vento, a do adversário vem pela frente e o seu mar aparece num mini mapa.
+Nos dois primeiros há dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em que a bala cai na casa tocada, ou o **canhão**, em que a batalha inteira se vê do convés, em primeira pessoa: você mira, a bala faz a curva com o vento, a do adversário vem pela frente e o seu mar aparece num mini mapa.
 
 ## Regras
 
@@ -20,6 +20,17 @@ Dois jeitos de atirar, escolhidos ao abrir a partida: o **tiro clássico**, em q
 | Defesa | Casco reforçado, Névoa, Isca |
 | Informação | Sonar, Farol, Gaivota |
 | Maré | Tentáculo, Ressaca |
+
+## Tempestade
+
+Cinco barcos, sem turno e sem cartas. O barco navega sozinho; você fica no canhão e atira para qualquer lado.
+
+- Cinco tiros afundam. Cada um deixa o barco mais torto, mais fumacento e mais lento.
+- A tempestade fecha o mar: do lado de fora, os raios castigam. A partida dura um minuto e meio.
+- Vence o último a boiar. Quem afunda passa a soltar minas.
+- Até 5 pessoas por link. Bots ocupam os lugares vagos e seguram o canhão de quem perde a conexão.
+
+No computador, clique para prender a mira; clique ou espaço atira, botão direito ou L abre a luneta. No celular, arraste para mirar e segure Fogo.
 
 ## Sem trapaça
 

@@ -3,11 +3,17 @@
 //   telas/    HTML e estilo de cada tela. Não sabe de rede nem de 3D.
 //   rede/     a conexão com o servidor.
 //   batalha/  o maestro: recebe mensagens, manda a cena e as telas mostrarem.
+// O modo em tempo real tem a sua parte em cada uma, com o nome tempestade.
 // `mar` é de quem são as águas: 'voce' é o seu mar, 'rival' é o mar onde você atira.
 
-import type { Bala, Casa, IdCarta, MarcaCasa, Modo, Navio, Nivel, Numeros, Posto, Quem, Saida, Entrada, Vento } from './protocolo';
+import type {
+  Bala, Casa, Colocado, Entrada, IdCarta, LanceDoMar, Lugar, MarcaCasa, Modo, Navio, Nivel, Numeros, Posto, Quem, Saida, Vento,
+} from './protocolo';
 
-export type Tela = 'carregando' | 'abertura' | 'modo' | 'sala' | 'posicionar' | 'cartas' | 'batalha' | 'fim';
+export type Tela =
+  | 'carregando' | 'abertura' | 'modo' | 'sala' | 'posicionar' | 'cartas' | 'batalha' | 'fim'
+  // Tempestade
+  | 'saguao' | 'tempestade' | 'podio';
 
 /** Marcas desenhadas na água. Além das do servidor, as que são só visuais. */
 export type MarcaMar = MarcaCasa | 'nada' | 'defendido' | 'vazio' | 'talvez';
@@ -54,6 +60,49 @@ export interface CenaCanhao {
   /** Tecla de mira (setas e WASD) apertada ou solta. Falso se a tecla não é de mirar. */
   tecla(codigo: string, apertada: boolean): boolean;
   aoMedir(f: (m: MedidaCanhao) => void): void;
+}
+
+/** O que a tela da Tempestade precisa saber, a cada quadro. */
+export interface MedidaTempestade {
+  /** Ao canhão, indo a pique, no fundo (vista do alto, soltando minas) ou no pódio. */
+  fase: 'conves' | 'afundando' | 'fundo' | 'podio';
+  /** Segundos até os canhões liberarem; 0 com a partida andando. */
+  contagem: number;
+  /** De 0 a 1: canhão carregado, ou mina pronta para quem está no fundo. */
+  recarga: number;
+  /** O seu barco está fora do mar calmo. */
+  fora: boolean;
+  luneta: boolean;
+  /** De 0 a 1: quanto a água já cobre o olho. */
+  submerso: number;
+  /** Para onde se olha, em radianos. */
+  giro: number;
+  eu: number;
+  olho: [number, number, number];
+  naus: { x: number; z: number; rumo: number; vivo: boolean }[];
+  minas: { x: number; z: number }[];
+}
+
+/** O mar da Tempestade. Recebe os lances do servidor e desenha tudo no tempo dele. */
+export interface CenaTempestade {
+  recebe(lance: LanceDoMar): void;
+  /** Nome e cor de cada barco, para as etiquetas. */
+  nomes(nomes: string[]): void;
+  /** Desmonta e devolve a câmera às outras telas. */
+  sai(): void;
+  /** Dedo ou mouse arrastando a mira, em pixels. */
+  arrasta(dx: number, dy: number): void;
+  /** Fogo apertado ou solto. Apertado, atira de novo a cada recarga. */
+  gatilho(sim: boolean): void;
+  luneta(sim: boolean): void;
+  /** Tecla de mira apertada ou solta. Falso se não é de mirar. */
+  tecla(codigo: string, apertada: boolean): boolean;
+  /** De onde veio o golpe, em radianos, em relação a para onde se olha. */
+  direcaoDe(i: number): number;
+  aoAtirar(f: (giro: number, alcance: number) => void): void;
+  /** Toque no mar de quem está no fundo. */
+  aoTocar(f: (x: number, z: number) => void): void;
+  aoMedir(f: (m: MedidaTempestade) => void): void;
 }
 
 /** Exportada por `cena/index.ts` como `criaCena(canvas): Cena`. */
@@ -114,6 +163,7 @@ export interface Cena {
   apressa(): void;
 
   readonly canhao: CenaCanhao;
+  readonly tempestade: CenaTempestade;
 }
 
 // ── telas/ ──────────────────────────────────────────────────────────
@@ -182,6 +232,36 @@ export interface Pedidos {
   tocarMeuMar(casa: Casa): void;
   desistir(): void;
   revanche(): void;
+
+  // Tempestade
+  /** Com nível, contra bots. Sem nível, abre sala para chamar gente. */
+  tempestade(nivel: Nivel | null): void;
+  /** Larga a partida, ou pede outra. */
+  comecar(): void;
+  nome(nome: string): void;
+}
+
+/** Um barco na lista da Tempestade. */
+export interface LinhaNau {
+  nome: string;
+  vida: number;
+  eu: boolean;
+}
+
+export interface TelasTempestade {
+  /** A sala antes da partida. */
+  saguao(codigo: string, link: string, lugares: Lugar[], eu: number): void;
+  /** Quem está no mar e quanto casco resta. */
+  naus(lista: LinhaNau[]): void;
+  /** Levou um golpe: a borda da tela acende do lado de onde veio. Nulo é sem direção. */
+  golpe(direcao: number | null): void;
+  /** O seu tiro pegou. */
+  certeiro(): void;
+  /** Uma linha curta no canto, na cor do barco `de`. */
+  nota(texto: string, de: number): void;
+  /** Quem já afundou pode pedir outra partida. `prazo` em ms, se alguém já pediu. */
+  outra(estado: 'nao' | 'livre' | 'pedida', prazo: number | null): void;
+  podio(ordem: Colocado[], nomes: string[], eu: number): void;
 }
 
 /**
@@ -217,6 +297,8 @@ export interface Telas {
   aviso(texto: string, opcoes?: { cor?: '' | 'lanterna' | 'plancton' | 'medusa' | 'brasa'; sub?: string }): void;
   limpaDiario(): void;
 
+  readonly tempestade: TelasTempestade;
+
   fim(dados: DadosFim): void;
   /** Estado do botão de revanche: livre, esperando o rival, rival chamou ou impossível. */
   revanche(estado: 'livre' | 'esperando' | 'chamado' | 'impossivel'): void;
@@ -231,6 +313,8 @@ export interface Rede {
   /** Tenta retomar a sala guardada nesta aba. Falso se não há nenhuma. */
   retoma(): boolean;
   envia(comando: Exclude<Entrada, { t: 'criar' | 'entrar' | 'voltar' }>): void;
+  /** A conexão parece morta: troca por outra, com a mesma ficha. */
+  renova(): void;
   /** Larga a sala e esquece a ficha. */
   larga(): void;
   aoReceber(f: (m: Saida) => void): void;

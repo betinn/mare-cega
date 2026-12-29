@@ -139,6 +139,10 @@ async fn acha_lugar(
         Entrada::Criar { modo: Modo::Duelo, nivel: None, canhao } => {
             (casa.porto.abre(Modo::Duelo, None, canhao)?, None)
         }
+        // Com nível, uma pessoa contra bots. Sem nível, sala para chamar gente.
+        Entrada::Criar { modo: Modo::Tempestade, nivel, canhao: false } => {
+            (casa.porto.abre(Modo::Tempestade, nivel, false)?, None)
+        }
         Entrada::Entrar { codigo } => (achada(&codigo)?, None),
         Entrada::Voltar { codigo, ficha } => (achada(&codigo)?, Some(ficha)),
         _ => return Err(Codigo::ForaDeHora),
